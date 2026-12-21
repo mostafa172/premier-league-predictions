@@ -24,7 +24,10 @@
 .summary { margin: 0 .25rem .75rem; }
 .summary strong, .movement { color: var(--primary-color); }
 .week-picker { font-size: 1.1rem; }
-.points, .movement { display: inline-flex; align-items: center; gap: .75rem; white-space: nowrap; }
+.points, .movement, .unchanged { display: inline-flex; align-items: center; white-space: nowrap; }
+.points { gap: .35rem; font-variant-numeric: tabular-nums; }
+.points > strong { min-width: 4rem; text-align: right; }
+.movement, .unchanged { min-width: 2rem; justify-content: center; }
 .movement { gap: .18rem; font-size: .8rem; font-weight: 750; }
 .movement.down { color: var(--error-color); }
 .unchanged { color: var(--text-muted); }
@@ -32,5 +35,4 @@
 .rank-row .player .fa-crown { color: var(--warning-color); }
 @media (max-width: 24rem) {
   .match-page .rank-row { padding-inline: .5rem; gap: .4rem; grid-template-columns: 1.6rem 1fr auto .75rem; }
-  .points { gap: .4rem; }
 }
