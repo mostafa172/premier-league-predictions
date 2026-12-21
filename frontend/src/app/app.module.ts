@@ -8,6 +8,7 @@ import { ReactiveFormsModule, FormsModule } from "@angular/forms";
 
 import { AppRoutingModule } from "./app-routing.module";
 import { AppComponent } from "./app.component";
+import { InstallGuideComponent } from "./components/install-guide/install-guide.component";
 
 // Import all your components
 import { AuthComponent } from "./components/auth/auth.component";
@@ -45,6 +46,7 @@ import { AuthInterceptor } from "./interceptors/auth.interceptor";
     LeagueDetailComponent,
   ],
   imports: [
+    InstallGuideComponent,
     BrowserModule,
     BrowserAnimationsModule,
     HttpClientModule,

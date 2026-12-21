@@ -48,15 +48,7 @@
 }
 
 .brand-mark {
-  position: relative;
-  display: grid;
-  width: var(--touch-target);
-  min-width: var(--touch-target);
-  height: var(--touch-target);
-  color: var(--on-primary);
-  background: var(--primary-color);
-  border-radius: var(--radius-md);
-  place-items: center;
+  flex: none;
 }
 
 .brand-copy,
@@ -95,6 +87,7 @@
   min-width: 0;
 }
 
+.install-help,
 .theme-toggle {
   display: grid;
   place-items: center;
@@ -348,6 +341,11 @@
 }
 
 @media (max-width: 42rem) {
+  .brand-mark { width: 2rem; height: 2rem; }
+  .nav-brand { gap: .5rem; }
+  .nav-user { gap: 0; }
+  .topbar { gap: .25rem; }
+  .login-link { padding-inline: .5rem; }
   .navbar:has(.bar-tabs) + main { padding-bottom: calc(4.5rem + var(--safe-bottom)); }
   .navbar:has(.bar-tabs) {
     padding-inline: 1.125rem;
@@ -359,16 +357,6 @@
 
     .brand-kicker, .account, .logout { display: none; }
     .profile-menu { display: block; }
-    .nav-user { gap: 0; }
-    .nav-brand { gap: 0.5rem; }
-    .brand-mark {
-      display: grid;
-      width: auto;
-      min-width: 0;
-      color: var(--primary-color);
-      background: transparent;
-      font-size: 1.125rem;
-    }
 
     .nav-scroll {
       position: fixed;
@@ -444,17 +432,10 @@
 }
 
 @media (max-width: 24rem) {
+  .navbar:has(.bar-tabs) { padding-inline: .75rem; }
   .bar-tabs a {
     padding-inline: 0;
     font-size: 0.6875rem;
-  }
-
-  .nav-user, .topbar {
-    gap: var(--space-1);
-  }
-
-  .brand-mark {
-    display: none;
   }
 
   .brand-kicker {
@@ -462,6 +443,7 @@
   }
 
   .brand-name {
+    font-size: clamp(.84rem, 4.2vw, 1rem);
     max-width: 8.5rem;
     overflow: hidden;
     text-overflow: ellipsis;

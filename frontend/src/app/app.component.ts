@@ -88,6 +88,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const theme = this.darkMode ? "dark" : "light";
     void this.activity.report(this.darkMode ? "theme.dark" : "theme.light");
     document.documentElement.dataset["theme"] = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", this.darkMode ? "#101416" : "#f4f7f8");
     try {
       localStorage.setItem("pl-theme", theme);
     } catch {

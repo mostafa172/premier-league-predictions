@@ -1,0 +1,48 @@
+@if (showTip) {
+  <aside aria-label="Home Screen shortcut">
+    <button class="tip" type="button" aria-haspopup="dialog" (click)="open()">
+      <img src="/assets/app-180.png" width="36" height="36" alt="">
+      <span><strong>Add to Home Screen</strong>Open PL Predictions in one tap.</span>
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="close" aria-label="Dismiss Home Screen tip" (click)="showTip = false">
+      <i class="fas fa-xmark" aria-hidden="true"></i>
+    </button>
+  </aside>
+}
+
+<dialog #sheet aria-labelledby="install-title" (click)="sheet.close()">
+  <div (click)="$event.stopPropagation()">
+    <header>
+      <img src="/assets/app-180.png" alt="" width="52" height="52">
+      <button type="button" class="close" aria-label="Close installation guide" (click)="sheet.close()">
+        <i class="fas fa-xmark" aria-hidden="true"></i>
+      </button>
+    </header>
+    <h2 id="install-title">Add to Home Screen</h2>
+    <p>Launch PL Predictions from its own icon. You’ll need an internet connection to play.</p>
+    @if (nativePrompt) {
+      <button type="button" class="btn btn-primary" (click)="install()">Install PL Predictions</button>
+    } @else {
+      @if (installFailed) {
+        <p role="status">The install prompt couldn’t open. Try the steps below.</p>
+      }
+      @if (apple) {
+        <ol>
+          <li>Open this page in <strong>Safari</strong> and tap <strong>Share</strong> <i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>. It may be under <strong>More</strong>.</li>
+          <li>Choose <strong>Add to Home Screen</strong>. If it’s missing, scroll to <strong>Edit Actions</strong>.</li>
+          <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+        </ol>
+      } @else if (android) {
+        <ol>
+          <li>Open this page in <strong>Chrome</strong> and tap <strong>More</strong> <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>.</li>
+          <li>Choose <strong>Install and create shortcut</strong> or <strong>Add to Home screen</strong>.</li>
+          <li>Tap <strong>Install</strong> or <strong>Add</strong> and confirm.</li>
+        </ol>
+      } @else {
+        <p>Open your browser menu and choose <strong>Install app</strong> or <strong>Add to Home Screen</strong> if available.</p>
+      }
+      <button class="btn btn-primary" type="button" (click)="sheet.close()">Got it</button>
+    }
+  </div>
+</dialog>

@@ -1,0 +1,5 @@
+The app icons use Font Awesome Free 6.7.2's solid futbol glyph by Fonticons, Inc.
+https://fontawesome.com/icons/futbol
+Copyright 2024 Fonticons, Inc. Licensed under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+Adapted with green and white pitch stripes and gold double-pick bolt for PL Predictions.

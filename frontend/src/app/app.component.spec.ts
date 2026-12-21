@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { RouterTestingModule } from "@angular/router/testing";
 import { of } from "rxjs";
 import { AppComponent } from "./app.component";
+import { InstallGuideComponent } from "./components/install-guide/install-guide.component";
 import { LoadingComponent } from "./components/loading/loading.component";
 import { AuthService } from "./services/auth.service";
 
@@ -12,7 +13,7 @@ describe("Header theme switch", () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       declarations: [AppComponent, LoadingComponent],
-      imports: [RouterTestingModule],
+      imports: [RouterTestingModule, InstallGuideComponent],
       providers: [{
         provide: AuthService,
         useValue: {

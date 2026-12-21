@@ -3,9 +3,7 @@
     <div class="navbar__inner">
       <div class="topbar">
         <a class="nav-brand" [routerLink]="isLoggedIn ? '/predictions' : '/auth'" aria-label="PL Predictions home">
-          <span class="brand-mark" aria-hidden="true">
-            <i class="fa-solid fa-futbol"></i>
-          </span>
+          <img class="brand-mark" src="/assets/brand.png" width="44" height="44" alt="">
           <span class="brand-copy">
             <span class="brand-kicker">Match Day</span>
             <span class="brand-name">PL Predictions</span>
@@ -13,6 +11,11 @@
         </a>
 
         <div class="nav-user">
+          <button *ngIf="install.available" type="button" class="install-help"
+            aria-label="How to add PL Predictions to your Home Screen" aria-haspopup="dialog"
+            (click)="install.open()">
+            <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+          </button>
           <button
             class="theme-toggle"
             type="button"
@@ -92,6 +95,7 @@
   </nav>
 
   <main class="main-content">
+    <app-install-guide #install [signedIn]="isLoggedIn"></app-install-guide>
     <router-outlet></router-outlet>
   </main>
 
