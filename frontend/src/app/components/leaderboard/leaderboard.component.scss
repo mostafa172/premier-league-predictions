@@ -26,7 +26,7 @@
 .week-picker { font-size: 1.1rem; }
 .points, .movement, .unchanged { display: inline-flex; align-items: center; white-space: nowrap; }
 .points { gap: .35rem; font-variant-numeric: tabular-nums; }
-.points > strong { min-width: 4rem; text-align: right; }
+.points > strong { min-width: 4.5rem; text-align: right; }
 .movement, .unchanged { min-width: 2rem; justify-content: center; }
 .movement { gap: .18rem; font-size: .8rem; font-weight: 750; }
 .movement.down { color: var(--error-color); }
@@ -35,4 +35,26 @@
 .rank-row .player .fa-crown { color: var(--warning-color); }
 @media (max-width: 24rem) {
   .match-page .rank-row { padding-inline: .5rem; gap: .4rem; grid-template-columns: 1.6rem 1fr auto .75rem; }
+}
+
+// Use the widest score across the table, including when text is enlarged on iOS.
+@supports (grid-template-columns: subgrid) {
+  .standings {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) max-content max-content auto;
+    column-gap: .65rem;
+  }
+  .standings .rank-row {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+  }
+  .rank { min-width: 2rem; }
+  .points { display: contents; }
+  .points > strong { grid-column: 4; min-width: 0; }
+  @media (max-width: 24rem) {
+    .standings { column-gap: .4rem; }
+    .rank { min-width: 1.6rem; }
+    .standings .rank-row { padding-inline: .5rem; }
+  }
 }

@@ -77,6 +77,26 @@ describe('Standings', () => {
     expect(root.querySelector('.pair .pick:last-child')?.textContent).toContain('Hidden until kickoff');
   });
 
+  it('aligns movement indicators and point labels across mixed score lengths', () => {
+    fixture.componentInstance.overall = [
+      { ...me, totalPoints: 245, movement: 0 },
+      { ...rival, totalPoints: 61, movement: -1 },
+      { ...rival, userId: 3, rank: 3, totalPoints: 7, movement: 2 }
+    ];
+    fixture.detectChanges();
+    const table = root.querySelector<HTMLElement>('.standings')!;
+    table.style.width = '374px';
+    const centers = (selector: string) => Array.from(table.querySelectorAll(selector), el => {
+      const rect = el.getBoundingClientRect();
+      expect(rect.width).toBeGreaterThan(0);
+      return rect.left + rect.width / 2;
+    });
+    for (const positions of [centers('.movement, .unchanged'), centers('.points small')]) {
+      expect(positions.length).toBe(3);
+      expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(1);
+    }
+  });
+
   it('handles an empty weekly table without offering an invalid week', () => {
     fixture.componentInstance.weekly = true;
     fixture.componentInstance.selectedWeek = undefined;

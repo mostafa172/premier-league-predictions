@@ -23,7 +23,7 @@
     </div>
     <p class="match-meta" *ngIf="!weekly && weeks.length > 1">Rank changes since Gameweek {{ weeks[1].gameweek }}</p>
     <p role="status" *ngIf="!rows.length">{{ weekly ? 'No gameweek points yet.' : 'No standings yet.' }}</p>
-    <div>
+    <div class="standings">
       <button class="rank-row" *ngFor="let row of rows" [class.mine]="row.userId === viewerId"
         [disabled]="row.userId === viewerId" (click)="openPlayer(row)">
         <span class="rank" [attr.data-place]="row.rank">{{ row.rank }}</span>
