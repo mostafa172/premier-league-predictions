@@ -284,14 +284,16 @@
     transition: color var(--duration-fast) var(--ease-out);
   }
 
-  &:hover {
-    color: var(--text-primary);
-    background: var(--accent-muted);
-    border-color: var(--accent-border);
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      color: var(--text-primary);
+      background: var(--accent-muted);
+      border-color: var(--accent-border);
+      transform: translateY(-1px);
 
-    i {
-      color: var(--primary-color);
+      i {
+        color: var(--primary-color);
+      }
     }
   }
 
