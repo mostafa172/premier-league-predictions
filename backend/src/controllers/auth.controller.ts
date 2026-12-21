@@ -50,6 +50,7 @@ export const register = async (req: Request, res: Response) => {
       [username, email, hashedPassword, false]
     );
 
+    res.locals.actorId = newUser.rows[0].id;
     // Generate JWT token for the new user
     const registerToken = jwt.sign(
       {
@@ -104,6 +105,7 @@ export const login = async (req: Request, res: Response) => {
     );
 
     if (user.rows.length === 0) {
+      res.locals.reason = 'invalid_credentials';
       return res.status(401).json({
         success: false,
         message: 'Invalid credentials'
@@ -113,12 +115,14 @@ export const login = async (req: Request, res: Response) => {
     // Verify password
     const validPassword = await bcrypt.compare(password, user.rows[0].password);
     if (!validPassword) {
+      res.locals.reason = 'invalid_credentials';
       return res.status(401).json({
         success: false,
         message: 'Invalid credentials'
       });
     }
 
+    res.locals.actorId = user.rows[0].id;
     // Generate JWT token for login
     const loginToken = jwt.sign(
       {

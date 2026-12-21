@@ -16,6 +16,7 @@ export interface SyncChange {
 }
 
 export interface SyncReport {
+  syncRunId?: number;
   job: SyncJob;
   provider: string;
   competition: string;
@@ -84,6 +85,7 @@ export const withSyncRun = async (
       status: SyncRunStatus.RUNNING,
       startedAt: new Date(),
     });
+    report.syncRunId = row.id;
   } catch (error) {
     console.error('⚠️  Could not open a sync_runs row:', error);
   }

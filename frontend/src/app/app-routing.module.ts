@@ -1,6 +1,7 @@
 /* filepath: frontend/src/app/app-routing.module.ts */
-import { NgModule } from "@angular/core";
-import { RouterModule, Routes } from "@angular/router";
+import { AuthService } from "./services/auth.service";
+import { NgModule, inject } from "@angular/core";
+import { CanActivateFn, Router, RouterModule, Routes } from "@angular/router";
 import { AuthComponent } from "./components/auth/auth.component";
 import { FixturesComponent } from "./components/fixtures/fixtures.component";
 import { PredictionsComponent } from "./components/predictions/predictions.component";
@@ -9,6 +10,10 @@ import { FixtureFormComponent } from "./components/fixture-form/fixture-form.com
 import { LeaguesComponent } from "./components/leagues/leagues.component";
 import { LeagueDetailComponent } from "./components/league-detail/league-detail.component";
 import { AuthGuard } from "./guards/auth.guard";
+
+const adminOnly: CanActivateFn = () =>
+  inject(AuthService).getCurrentUser()?.isAdmin ||
+  inject(Router).createUrlTree(["/predictions"]);
 
 const routes: Routes = [
   { path: "", redirectTo: "/auth", pathMatch: "full" },
@@ -36,18 +41,23 @@ const routes: Routes = [
   },
   {
     path: "admin",
-    redirectTo: "admin/fixtures",
-    pathMatch: "full",
+    canActivate: [AuthGuard, adminOnly],
+    loadComponent: () => import("./components/admin/admin.component").then(m => m.AdminComponent),
+  },
+  {
+    path: "admin/audit-logs",
+    canActivate: [AuthGuard, adminOnly],
+    loadComponent: () => import("./components/audit-logs/audit-logs.component").then(m => m.AuditLogsComponent),
   },
   {
     path: "admin/fixtures",
     component: FixtureFormComponent,
-    canActivate: [AuthGuard],
+    canActivate: [AuthGuard, adminOnly],
   },
   {
     path: "admin/fixtures/:id",
     component: FixtureFormComponent,
-    canActivate: [AuthGuard],
+    canActivate: [AuthGuard, adminOnly],
   },
   { path: "**", redirectTo: "/auth" },
 ];

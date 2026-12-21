@@ -9,6 +9,7 @@ import {
 } from "@angular/forms";
 import { Router } from "@angular/router";
 import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
 
 @Component({
   selector: "app-auth",
@@ -21,9 +22,9 @@ export class AuthComponent implements OnInit {
   registerForm: FormGroup;
   loading = false;
   error = "";
-  successMessage = "";
 
   constructor(
+    private toast: ToastService,
     private fb: FormBuilder,
     private authService: AuthService,
     private router: Router
@@ -130,13 +131,7 @@ export class AuthComponent implements OnInit {
                 password: formData.password,
               });
 
-              this.successMessage =
-                "Registration successful! Please log in below.";
-
-              // Optionally clear after a few seconds
-              setTimeout(() => {
-                this.successMessage = "";
-              }, 5000);
+              this.toast.success("Account created. Sign in to continue.");
             }
           }
         },

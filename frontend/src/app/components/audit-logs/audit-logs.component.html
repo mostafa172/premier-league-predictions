@@ -1,0 +1,45 @@
+<section class="app-page">
+  <a routerLink="/admin">← Admin</a>
+  <h1>Audit logs</h1>
+  <button type="button" class="btn btn-secondary filter-toggle" aria-controls="filters"
+    [attr.aria-expanded]="filtersOpen" (click)="filtersOpen = !filtersOpen">
+    <i class="fas fa-filter" aria-hidden="true"></i>
+    {{ filtersOpen ? 'Hide filters' : 'Filters' }}{{ filterCount ? ' (' + filterCount + ')' : '' }}
+  </button>
+  <form id="filters" [class.expanded]="filtersOpen" (ngSubmit)="load()">
+    <label>Action<input class="form-control" name="action" [(ngModel)]="filters.action" placeholder="e.g. predictions.create"></label>
+    <label>Outcome<select class="form-control" name="outcome" [(ngModel)]="filters.outcome">
+      <option value="">All outcomes</option>
+      <option value="success">Success</option><option value="failure">Failure</option>
+      <option value="aborted">Aborted</option><option value="skipped">Skipped</option>
+    </select></label>
+    <label>User ID<input class="form-control" name="actor" inputmode="numeric" [(ngModel)]="filters.actor" placeholder="Any user"></label>
+    <label>Request ID<input class="form-control" name="requestId" [(ngModel)]="filters.requestId" placeholder="Paste a request ID"></label>
+    <label>From<input class="form-control" type="datetime-local" name="since" [(ngModel)]="filters.since"></label>
+    <label>Before<input class="form-control" type="datetime-local" name="until" [(ngModel)]="filters.until"></label>
+    <div class="controls">
+      <button type="button" class="btn btn-secondary" [disabled]="busy" (click)="filters = emptyFilters(); load()">Clear</button>
+      <button type="submit" class="btn btn-primary" [disabled]="busy">Search</button>
+    </div>
+  </form>
+  <p>Newest first · Local time · Browser events are self-reported</p>
+  <details *ngFor="let row of rows">
+    <summary>
+      <time>{{ row.occurredAt | date:'d MMM y, HH:mm:ss' }}</time>
+      <strong>{{ row.action }}</strong>
+      <span>{{ row.source | uppercase }} · {{ row.actorId ? 'User #' + row.actorId : row.source === 'api' ? 'Anonymous' : 'System' }}</span>
+      <b [attr.data-state]="row.outcome">{{ row.outcome | titlecase }}</b>
+      <span>{{ row.status ? 'HTTP ' + row.status : '' }} {{ row.durationMs !== null ? (row.status ? ' · ' : '') + row.durationMs + ' ms' : '' }}</span>
+      <i aria-hidden="true" class="fas fa-chevron-down"></i>
+    </summary>
+    <div class="context">
+      <span *ngFor="let field of row.details | keyvalue">{{ field.key }} <strong>{{ field.value }}</strong></span>
+      <code>Request ID {{ row.requestId }}</code>
+      <button class="btn btn-secondary" [disabled]="busy" (click)="trace(row.requestId)">Show related events</button>
+    </div>
+  </details>
+  <p *ngIf="error" role="alert">{{ error }}</p>
+  <p *ngIf="busy" role="status">Loading events…</p>
+  <p *ngIf="!busy && !error && !rows.length">No events match these filters.</p>
+  <button *ngIf="next" class="btn btn-secondary more" [disabled]="busy" (click)="load(true)">Load older events</button>
+</section>

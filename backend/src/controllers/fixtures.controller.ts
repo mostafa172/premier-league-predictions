@@ -370,6 +370,7 @@ export class FixturesController {
         ],
       });
 
+      Object.assign(res.locals, { fixtureId: fixture.id, gameweek: fixture.gameweek });
       return res.status(201).json({
         success: true,
         message: "Fixture created successfully",

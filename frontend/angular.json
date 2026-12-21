@@ -65,7 +65,9 @@
                 }
               ],
               "outputHashing": "all",
-              "optimization": true,
+              "optimization": {
+                "styles": { "inlineCritical": false }
+              },
               "sourceMap": false,
               "extractLicenses": true,
               "buildOptimizer": true,
@@ -92,7 +94,9 @@
                 }
               ],
               "outputHashing": "all",
-              "optimization": true,
+              "optimization": {
+                "styles": { "inlineCritical": false }
+              },
               "sourceMap": false,
               "extractLicenses": true,
               "buildOptimizer": true,

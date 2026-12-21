@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy } from "@angular/core";
 import { Subscription } from "rxjs";
 import { LeagueService } from "../../services/league.service";
 import { League, CreateLeagueRequest } from "../../models/league.model";
-import { Router } from "@angular/router";
+import { ToastService } from "../../services/toast.service";
 
 @Component({
   selector: "app-leagues",
@@ -16,13 +16,7 @@ export class LeaguesComponent implements OnInit, OnDestroy {
   showCreateModal = false;
   showJoinModal = false;
   showSuccessModal = false;
-  successMessage = "";
   createdLeagueCode = "";
-
-  // Toast properties
-  showToast = false;
-  toastMessage = "";
-  toastType = "success"; // 'success' or 'error'
 
   // Create league form
   createLeagueForm: CreateLeagueRequest = {
@@ -35,24 +29,13 @@ export class LeaguesComponent implements OnInit, OnDestroy {
 
   private subscriptions: Subscription[] = [];
 
-  constructor(private leagueService: LeagueService, private router: Router) {}
+  constructor(
+    readonly leagueService: LeagueService,
+    private toast: ToastService
+  ) {}
 
   ngOnInit(): void {
     this.loadData();
-
-    // Check for success message from navigation state
-    const navigation = this.router.getCurrentNavigation();
-    const state = navigation?.extras?.state || history.state;
-
-    if (state?.successMessage) {
-      // Small delay to ensure component is rendered
-      setTimeout(() => {
-        this.showToastMessage(
-          state.successMessage,
-          state.messageType || "success"
-        );
-      }, 100);
-    }
   }
 
   ngOnDestroy(): void {
@@ -81,11 +64,13 @@ export class LeaguesComponent implements OnInit, OnDestroy {
   }
 
   openCreateModal(): void {
+    this.error = "";
     this.showCreateModal = true;
     this.createLeagueForm = { name: "", description: "" };
   }
 
   closeCreateModal(): void {
+    this.error = "";
     this.showCreateModal = false;
     this.createLeagueForm = { name: "", description: "" };
   }
@@ -120,18 +105,18 @@ export class LeaguesComponent implements OnInit, OnDestroy {
         next: (response) => {
           if (response.success) {
             this.createdLeagueCode = response.data.joinCode;
-            this.successMessage = `League "${response.data.name}" created successfully!`;
+            this.toast.success("League created");
             this.showSuccessModal = true;
             this.closeCreateModal();
             this.loadData(); // Reload data to show the new league
           } else {
-            this.error = response.message || "Failed to create league";
+            this.toast.error("Couldn’t create the league. Try again.");
           }
           this.loading = false;
         },
         error: (error) => {
           console.error("Error creating league:", error);
-          this.error = "Error creating league";
+          this.toast.error("Couldn’t create the league. Try again.");
           this.loading = false;
         },
       });
@@ -153,37 +138,26 @@ export class LeaguesComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (response) => {
           if (response.success) {
-            this.showToastMessage(
-              `Successfully joined "${response.data.leagueName}"!`,
-              "success"
-            );
+            this.toast.success(`Joined ${response.data.leagueName}`);
             this.closeJoinModal();
             this.loadData(); // Reload data to show the joined league
           } else {
-            this.error = response.message || "Failed to join league";
+            this.toast.error("Couldn’t join the league. Try again.");
           }
           this.loading = false;
         },
         error: (error) => {
           console.error("Error joining league:", error);
-          this.error = "Error joining league";
+          if (error.status === 400 || error.status === 404) {
+            this.error = error.error?.message || "Check the join code and try again.";
+          } else {
+            this.toast.error("Couldn’t join the league. Try again.");
+          }
           this.loading = false;
         },
       });
 
     this.subscriptions.push(sub);
-  }
-
-  copyJoinCode(joinCode: string): void {
-    navigator.clipboard
-      .writeText(joinCode)
-      .then(() => {
-        this.showToastMessage("League code copied to clipboard!", "success");
-      })
-      .catch((err) => {
-        console.error("Failed to copy join code:", err);
-        this.showToastMessage("Failed to copy league code", "error");
-      });
   }
 
   refreshData(): void {
@@ -192,32 +166,6 @@ export class LeaguesComponent implements OnInit, OnDestroy {
 
   closeSuccessModal(): void {
     this.showSuccessModal = false;
-    this.successMessage = "";
     this.createdLeagueCode = "";
-  }
-
-  copyCreatedLeagueCode(): void {
-    if (this.createdLeagueCode) {
-      navigator.clipboard
-        .writeText(this.createdLeagueCode)
-        .then(() => {
-          this.showToastMessage("League code copied to clipboard!", "success");
-        })
-        .catch((err) => {
-          console.error("Failed to copy league code:", err);
-          this.showToastMessage("Failed to copy league code", "error");
-        });
-    }
-  }
-
-  showToastMessage(message: string, type: "success" | "error"): void {
-    this.toastMessage = message;
-    this.toastType = type;
-    this.showToast = true;
-
-    // Auto-hide toast after 3 seconds
-    setTimeout(() => {
-      this.showToast = false;
-    }, 4000);
   }
 }

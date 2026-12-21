@@ -63,6 +63,7 @@ export class LeaguesController {
         userId: userId,
       });
 
+      res.locals.leagueId = league.id;
       return res.status(201).json({
         success: true,
         data: league,
@@ -166,15 +167,18 @@ export class LeaguesController {
       const league = await League.findOne({ where: { joinCode: joinCode.trim().toUpperCase() } });
 
       if (!league) {
+        res.locals.reason = 'league_not_found';
         return res.status(404).json({ success: false, message: 'League not found' });
       }
 
+      res.locals.leagueId = league.id;
       // Check if user is already a member
       const existingMembership = await LeagueMembership.findOne({
         where: { leagueId: league.id, userId }
       });
 
       if (existingMembership) {
+        res.locals.reason = 'already_joined';
         return res.status(400).json({ success: false, message: 'You are already a member of this league' });
       }
 

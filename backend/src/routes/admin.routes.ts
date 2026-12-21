@@ -1,3 +1,5 @@
+import { listAuditEvents } from '../controllers/audit.controller';
+import { audit } from '../middleware/audit.middleware';
 /* filepath: backend/src/routes/admin.routes.ts */
 import { Router } from 'express';
 import { adminController } from '../controllers/admin.controller';
@@ -6,19 +8,21 @@ import { requireAdmin } from '../middleware/admin.middleware';
 
 const router = Router();
 
+router.get('/audit-logs', audit('admin.audit_logs'), authenticateToken, requireAdmin, listAuditEvents);
+
 // Admin routes - require authentication AND admin privileges
-router.get('/fixtures', authenticateToken, requireAdmin, adminController.getAllFixtures.bind(adminController));
-router.get('/users', authenticateToken, requireAdmin, adminController.getUsers.bind(adminController));
-router.get('/stats', authenticateToken, requireAdmin, adminController.getSystemStats.bind(adminController));
+router.get('/fixtures', audit('admin.fixtures'), authenticateToken, requireAdmin, adminController.getAllFixtures.bind(adminController));
+router.get('/users', audit('admin.users'), authenticateToken, requireAdmin, adminController.getUsers.bind(adminController));
+router.get('/stats', audit('admin.stats'), authenticateToken, requireAdmin, adminController.getSystemStats.bind(adminController));
 
-router.get('/sync/runs', authenticateToken, requireAdmin, adminController.getSyncRuns.bind(adminController));
-router.post('/sync/:job', authenticateToken, requireAdmin, adminController.triggerSync.bind(adminController));
+router.get('/sync/runs', audit('admin.sync_runs'), authenticateToken, requireAdmin, adminController.getSyncRuns.bind(adminController));
+router.post('/sync/:job', audit('admin.trigger_sync'), authenticateToken, requireAdmin, adminController.triggerSync.bind(adminController));
 
-router.post('/recalculate-points', authenticateToken, requireAdmin, adminController.recalculatePoints.bind(adminController));
-router.put('/fixtures/statuses', authenticateToken, requireAdmin, adminController.updateAllFixtureStatuses.bind(adminController));
-router.put('/fixtures/:fixtureId/result', authenticateToken, requireAdmin, adminController.updateFixtureResult.bind(adminController));
+router.post('/recalculate-points', audit('admin.recalculate_points'), authenticateToken, requireAdmin, adminController.recalculatePoints.bind(adminController));
+router.put('/fixtures/statuses', audit('admin.update_statuses'), authenticateToken, requireAdmin, adminController.updateAllFixtureStatuses.bind(adminController));
+router.put('/fixtures/:fixtureId/result', audit('admin.update_result'), authenticateToken, requireAdmin, adminController.updateFixtureResult.bind(adminController));
 
-router.delete('/users/:userId', authenticateToken, requireAdmin, adminController.deleteUser.bind(adminController));
-router.put('/users/:userId/promote', authenticateToken, requireAdmin, adminController.promoteUser.bind(adminController));
+router.delete('/users/:userId', audit('admin.delete_user'), authenticateToken, requireAdmin, adminController.deleteUser.bind(adminController));
+router.put('/users/:userId/promote', audit('admin.promote_user'), authenticateToken, requireAdmin, adminController.promoteUser.bind(adminController));
 
 export default router;

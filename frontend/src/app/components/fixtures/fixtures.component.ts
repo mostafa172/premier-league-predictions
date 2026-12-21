@@ -3,6 +3,7 @@ import { Router } from "@angular/router";
 import { Subscription } from "rxjs";
 import { FixtureService } from "../../services/fixture.service";
 import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
 
 @Component({
   selector: "app-fixtures",
@@ -19,6 +20,7 @@ export class FixturesComponent implements OnInit, OnDestroy {
   private fixturesLoadSubscription?: Subscription;
 
   constructor(
+    private toast: ToastService,
     private fixtureService: FixtureService,
     private authService: AuthService,
     private router: Router
@@ -88,11 +90,16 @@ export class FixturesComponent implements OnInit, OnDestroy {
     ) {
       this.fixtureService.deleteFixture(fixture.id).subscribe({
         next: (response: any) => {
-          if (response.success) this.loadFixtures();
+          if (response.success) {
+            this.toast.success("Fixture deleted");
+            this.loadFixtures();
+          } else {
+            this.toast.error("Couldn’t delete the fixture. Try again.");
+          }
         },
         error: (err: any) => {
           console.error("Error deleting fixture:", err);
-          this.error = "Error deleting fixture";
+          this.toast.error("Couldn’t delete the fixture. Try again.");
         },
       });
     }

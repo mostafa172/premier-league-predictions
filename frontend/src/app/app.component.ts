@@ -1,7 +1,9 @@
+import { ActivityService } from "./services/activity.service";
 /* filepath: frontend/src/app/app.component.ts */
 import { Component, OnInit, OnDestroy } from "@angular/core";
 import { AuthService } from "./services/auth.service";
 import { LoadingService } from "./services/loading.service";
+import { ToastService } from "./services/toast.service";
 import { Subscription } from "rxjs";
 
 @Component({
@@ -14,9 +16,12 @@ export class AppComponent implements OnInit, OnDestroy {
   isLoggedIn = false;
   currentUser: any = null;
   isLoading = false;
+  darkMode = document.documentElement.dataset["theme"] === "dark";
   private subscriptions: Subscription[] = [];
 
   constructor(
+    private activity: ActivityService,
+    readonly toast: ToastService,
     private authService: AuthService,
     private loadingService: LoadingService
   ) {}
@@ -78,7 +83,20 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
+  toggleTheme(): void {
+    this.darkMode = !this.darkMode;
+    const theme = this.darkMode ? "dark" : "light";
+    void this.activity.report(this.darkMode ? "theme.dark" : "theme.light");
+    document.documentElement.dataset["theme"] = theme;
+    try {
+      localStorage.setItem("pl-theme", theme);
+    } catch {
+      // Keep the selection for this page even if persistence is blocked.
+    }
+  }
+
   logout(): void {
+    void this.activity.report("auth.logout");
     this.authService.logout();
   }
 
@@ -86,5 +104,11 @@ export class AppComponent implements OnInit, OnDestroy {
     return (
       this.currentUser?.role === "admin" || this.currentUser?.isAdmin || false
     );
+  }
+
+  get initials(): string {
+    const words = this.currentUser?.username?.trim().split(/[\s._-]+/) ?? [];
+    if (words.length < 2) return words[0]?.slice(0, 2).toUpperCase() || "?";
+    return (words[0][0] + words[words.length - 1][0]).toUpperCase();
   }
 }

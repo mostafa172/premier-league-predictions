@@ -1,3 +1,4 @@
+import { recordAudit } from '../audit';
 import { pool } from '../../config/database';
 import { FOOTBALL_CONFIG } from '../../config/football';
 import { SyncJob } from '../../models/SyncRun';
@@ -40,6 +41,8 @@ export {
 export type { H2HSummary, H2HMeetingView, H2HOutcome } from './h2h.service';
 
 export interface RunJobOptions {
+  requestId?: string;
+  actorId?: number;
   dryRun?: boolean;
   competition?: string;
   season?: string;
@@ -89,9 +92,35 @@ const withJobLock = async <T>(
   }
 };
 
-export const runSyncJob = async (
+export const runSyncJob = async (job: SyncJob, options: RunJobOptions = {}): Promise<SyncReport | null> => {
+  const start = Date.now();
+  let report: SyncReport | undefined;
+  let outcome: 'success' | 'skipped' | 'failure' = 'failure';
+  try {
+    const result = await executeJob(job, options, active => { report = active; });
+    outcome = result ? 'success' : 'skipped';
+    return result;
+  } finally {
+    // Idle verification polls return before acquiring the lock.
+    if (report || outcome !== 'success' || options.requestId) {
+      await recordAudit({
+        source: 'sync', action: 'sync.' + job, outcome,
+        actorId: options.actorId, requestId: options.requestId,
+        durationMs: Date.now() - start,
+        details: {
+          dryRun: options.dryRun ?? false, syncRunId: report?.syncRunId,
+          created: report?.created, updated: report?.updated,
+          predictionsScored: report?.predictionsScored, warnings: report?.warnings.length
+        }
+      });
+    }
+  }
+};
+
+const executeJob = async (
   job: SyncJob,
-  options: RunJobOptions = {}
+  options: RunJobOptions,
+  onRun: (report: SyncReport) => void
 ): Promise<SyncReport | null> => {
   const provider = options.provider ?? createFootballProvider();
   const competition = options.competition || FOOTBALL_CONFIG.competition;
@@ -116,6 +145,7 @@ export const runSyncJob = async (
     if (due.length === 0) return report;
   }
 
+  onRun(report);
   return withJobLock(job, () =>
     withSyncRun(report, async () => {
       switch (job) {

@@ -22,7 +22,7 @@
 .gameweek-summary-card,
 .section {
   color: var(--text-primary);
-  background: linear-gradient(145deg, rgba(17, 25, 54, 0.96), rgba(10, 16, 37, 0.98));
+  background: var(--card-background);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
@@ -40,7 +40,7 @@
 .card--interactive:hover,
 .league-card:hover,
 .fixture-card:hover {
-  border-color: rgba(139, 92, 246, 0.42);
+  border-color: var(--accent-border);
   box-shadow: var(--shadow-glow);
   transform: translateY(-2px);
 }
@@ -89,16 +89,16 @@
 
 .btn-primary,
 .button--primary {
-  color: var(--color-white);
-  background: linear-gradient(135deg, var(--color-purple-500), #6d40db);
-  border-color: rgba(167, 139, 250, 0.5);
-  box-shadow: 0 8px 24px rgba(109, 64, 219, 0.26);
+  color: var(--on-primary);
+  background: var(--primary-color);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-sm);
 }
 
 .btn-primary:hover:not(:disabled),
 .button--primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--color-purple-400), var(--color-purple-500));
-  box-shadow: 0 10px 28px rgba(139, 92, 246, 0.35);
+  background: var(--primary-color-hover);
+  box-shadow: var(--shadow);
   transform: translateY(-1px);
 }
 
@@ -113,15 +113,15 @@
 .btn-secondary:hover:not(:disabled),
 .btn-outline:hover:not(:disabled),
 .button--secondary:hover:not(:disabled) {
-  color: var(--color-cyan-400);
-  background: rgba(34, 211, 238, 0.08);
-  border-color: rgba(34, 211, 238, 0.45);
+  color: var(--primary-color);
+  background: var(--accent-muted);
+  border-color: var(--accent-border);
 }
 
 .btn-danger,
 .button--danger {
   color: #fff;
-  background: rgba(239, 68, 68, 0.88);
+  background: #b4232c;
   border-color: rgba(248, 113, 113, 0.6);
 }
 
@@ -156,8 +156,8 @@ textarea {
   min-height: var(--touch-target);
   padding: 0.65rem 0.8rem;
   color: var(--text-primary);
-  caret-color: var(--color-cyan-400);
-  background: rgba(5, 8, 22, 0.72);
+  caret-color: var(--primary-color);
+  background: var(--background);
   border: 1px solid var(--border-color-strong);
   border-radius: var(--radius-sm);
   transition:
@@ -183,7 +183,7 @@ textarea::placeholder {
 input:hover,
 select:hover,
 textarea:hover {
-  border-color: rgba(167, 139, 250, 0.5);
+  border-color: var(--accent-border);
 }
 
 .form-control:focus,
@@ -192,8 +192,8 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  background: rgba(8, 13, 32, 0.95);
-  border-color: var(--color-cyan-400);
+  background: var(--card-background);
+  border-color: var(--primary-color);
   box-shadow: var(--focus-ring);
 }
 
@@ -213,7 +213,7 @@ textarea:focus {
 .invalid-feedback,
 .form-error {
   margin-top: var(--space-2);
-  color: #fca5a5;
+  color: var(--error-color);
   font-size: var(--text-sm);
 }
 
@@ -257,7 +257,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background: rgba(139, 92, 246, 0.07);
+  background: var(--accent-muted);
 }
 
 tbody tr:last-child td {
@@ -350,25 +350,53 @@ tbody tr:last-child td {
 }
 
 .alert-info {
-  border-left-color: var(--color-cyan-500);
-  background: rgba(6, 182, 212, 0.09);
+  border-left-color: var(--primary-color);
+  background: var(--accent-muted);
 }
 
-.toast,
-.toast-container {
+.toast-region {
   position: fixed;
-  z-index: 3000;
+  z-index: 10000;
   right: max(var(--space-4), var(--safe-right));
-  bottom: max(var(--space-4), var(--safe-bottom));
+  top: calc(var(--safe-top) + var(--space-4));
+  max-width: min(calc(100vw - 2rem), 24rem);
+  pointer-events: none;
+
+  @media (max-width: 42rem) {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+  }
 }
 
 .toast {
-  width: min(calc(100vw - 2rem), 24rem);
-  padding: var(--space-3) var(--space-4);
+  --toast-accent: var(--success-color);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
   color: var(--text-primary);
-  background: rgba(17, 25, 54, 0.96);
-  border: 1px solid var(--border-color-strong);
+  background: var(--card-background);
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 45%, var(--border-color));
   border-radius: var(--radius-md);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(16px);
+
+  &.toast-error { --toast-accent: var(--error-color); }
+  > i { color: var(--toast-accent); font-size: var(--text-lg); }
+
+  button {
+    flex: none;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    background: transparent;
+    color: var(--text-muted);
+    border: 0;
+    border-radius: var(--radius-sm);
+    &:hover { background: var(--surface-muted); color: var(--text-primary); }
+  }
 }

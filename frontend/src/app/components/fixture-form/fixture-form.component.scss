@@ -12,17 +12,17 @@
   p { margin: 0; color: var(--text-secondary); }
 }
 
-.eyebrow {
-  color: var(--color-cyan-400);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+.fixture-form-container > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--primary-color);
+  font-size: var(--text-sm);
 }
 
 .fixture-form {
   padding: clamp(1.25rem, 4vw, 2.25rem);
-  background: linear-gradient(145deg, rgba(17, 25, 54, .96), rgba(10, 16, 37, .98));
+  background: var(--card-background);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow);
@@ -49,11 +49,11 @@
   height: 3rem;
   margin-top: 1.85rem;
   place-items: center;
-  color: var(--color-cyan-400);
+  color: var(--primary-color);
   font-size: var(--text-xs);
   font-weight: 900;
-  background: rgba(34, 211, 238, .08);
-  border: 1px solid rgba(34, 211, 238, .2);
+  background: var(--accent-muted);
+  border: 1px solid var(--accent-border);
   border-radius: 50%;
 }
 
@@ -104,13 +104,13 @@
 }
 
 .score-section {
-  border-color: rgba(139, 92, 246, .22);
+  border-color: var(--accent-border);
   .form-group { margin-bottom: 0; }
 }
 
 .match-preview {
   text-align: center;
-  background: linear-gradient(120deg, rgba(139, 92, 246, .08), rgba(34, 211, 238, .05));
+  background: var(--accent-muted);
   border-style: dashed;
 }
 
@@ -140,7 +140,7 @@
 }
 
 .match-display .vs {
-  color: var(--color-purple-400);
+  color: var(--primary-color);
   font-size: var(--text-lg);
   font-weight: 900;
 }

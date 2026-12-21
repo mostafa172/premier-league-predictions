@@ -38,8 +38,8 @@ export class AuthService {
 
   private initializeFromStorage(): void {
     try {
-      const token = localStorage.getItem("token");
-      const userStr = localStorage.getItem("user");
+      const token = this.getToken();
+      const userStr = this.readStoredValue("user");
 
       if (token && userStr) {
         const user = JSON.parse(userStr);
@@ -120,12 +120,20 @@ export class AuthService {
     this.router.navigate(["/auth"]);
   }
 
+  private readStoredValue(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
   getToken(): string | null {
-    return localStorage.getItem("token");
+    return this.readStoredValue("token");
   }
 
   getCurrentUser(): User | null {
-    const userStr = localStorage.getItem("user");
+    const userStr = this.readStoredValue("user");
     if (userStr) {
       try {
         return JSON.parse(userStr);

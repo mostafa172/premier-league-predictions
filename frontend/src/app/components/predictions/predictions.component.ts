@@ -1,9 +1,11 @@
+import { ActivityService } from "../../services/activity.service";
 import { Component, OnInit, OnDestroy } from "@angular/core";
 import { FormBuilder, FormGroup, FormArray, Validators } from "@angular/forms";
 import { PredictionService } from "../../services/prediction.service";
 import { FixtureService } from "../../services/fixture.service";
-import { catchError, forkJoin, of, Subscription } from "rxjs";
+import { catchError, firstValueFrom, forkJoin, of, Subscription, timer } from "rxjs";
 import { HeadToHead } from "../../models/head-to-head.model";
+import { ToastService } from "../../services/toast.service";
 
 @Component({
   selector: "app-predictions",
@@ -15,20 +17,18 @@ export class PredictionsComponent implements OnInit, OnDestroy {
   gameweeks = Array.from({ length: 38 }, (_, i) => i + 1);
   fixtures: any[] = [];
   predictions: any[] = [];
-  existingPredictions: any[] = [];
   predictionsForm: FormGroup;
   loading = false;
   saving = false;
-  error = "";
-  success = "";
-  message = "";
-  messageType = "";
+  loadError = "";
   selectedDoubleIndex = -1;
   private initialGameweekSubscription?: Subscription;
   private gameweekLoadSubscription?: Subscription;
-  private formChangesSubscription?: Subscription;
   doubleLocked = false;
-  hasChanges = false;
+  private clock?: Subscription;
+  readonly failedFixtures = new Set<number>();
+  countdown = "";
+  private now = Date.now();
 
   showRules = false;
 
@@ -36,12 +36,9 @@ export class PredictionsComponent implements OnInit, OnDestroy {
   headToHead = new Map<number, HeadToHead>();
   openHeadToHead: HeadToHead | null = null;
 
-  // Toast properties
-  showToast = false;
-  toastMessage = "";
-  toastType = "success"; // 'success' or 'error'
-
   constructor(
+    private activity: ActivityService,
+    private toast: ToastService,
     private fb: FormBuilder,
     private predictionService: PredictionService,
     private fixtureService: FixtureService
@@ -52,6 +49,7 @@ export class PredictionsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.clock = timer(0, 1000).subscribe(() => this.refreshKickoff());
     this.initialGameweekSubscription = this.fixtureService
       .getClosestActiveGameweek()
       .subscribe({
@@ -65,9 +63,9 @@ export class PredictionsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.clock?.unsubscribe();
     this.initialGameweekSubscription?.unsubscribe();
     this.gameweekLoadSubscription?.unsubscribe();
-    this.formChangesSubscription?.unsubscribe();
   }
 
   get predictionsArray(): FormArray {
@@ -79,7 +77,7 @@ export class PredictionsComponent implements OnInit, OnDestroy {
     // that slower request finishes afterwards.
     this.initialGameweekSubscription?.unsubscribe();
     if (gameweek) this.gameweek = gameweek;
-    this.hasChanges = false; // reset before reload
+    this.failedFixtures.clear();
     this.loadFixturesAndPredictions();
   }
 
@@ -90,7 +88,10 @@ export class PredictionsComponent implements OnInit, OnDestroy {
 
     const requestedGameweek = this.gameweek;
     this.loading = true;
-    this.error = this.success = this.message = "";
+    this.fixtures = [];
+    this.predictions = [];
+    this.countdown = "";
+    this.loadError = "";
     this.headToHead.clear();
     this.openHeadToHead = null;
 
@@ -110,14 +111,12 @@ export class PredictionsComponent implements OnInit, OnDestroy {
 
         this.loading = false;
         if (!fixtures?.success || !predictions?.success) {
-          this.error = this.message = "Error loading predictions";
-          this.messageType = "danger";
+          this.loadError = "Couldn’t load predictions.";
           return;
         }
 
         this.fixtures = fixtures.data;
         this.predictions = predictions.data;
-        this.existingPredictions = [...this.predictions];
 
         if (headToHead?.success) {
           (headToHead.data as HeadToHead[]).forEach((entry) => {
@@ -126,14 +125,13 @@ export class PredictionsComponent implements OnInit, OnDestroy {
           });
         }
 
-        this.doubleLocked = this.computeDoubleLock();
         this.buildPredictionsForm();
+        this.refreshKickoff();
       },
       error: (err) => {
         if (this.gameweek !== requestedGameweek) return;
         this.loading = false;
-        this.error = this.message = "Error loading predictions";
-        this.messageType = "danger";
+        this.loadError = "Couldn’t load predictions.";
         console.error("Error loading gameweek:", err);
       },
     });
@@ -145,10 +143,16 @@ export class PredictionsComponent implements OnInit, OnDestroy {
     return this.headToHead.get(fixture.id);
   }
 
+  toggleRules(): void {
+    this.showRules = !this.showRules;
+    if (this.showRules) void this.activity.report("predictions.rules_opened", this.gameweek);
+  }
+
   openH2H(fixture: any, event: Event): void {
     event.preventDefault();
     event.stopPropagation();
     this.openHeadToHead = this.headToHeadFor(fixture) ?? null;
+    if (this.openHeadToHead) void this.activity.report("predictions.history_opened", this.gameweek, fixture.id);
   }
 
   closeH2H(): void {
@@ -170,216 +174,134 @@ export class PredictionsComponent implements OnInit, OnDestroy {
     );
   }
 
+  private savedPick(fixtureId: number) {
+    const pick = this.predictions.find(p => p.fixtureId === fixtureId);
+    return {
+      homeScore: pick?.predictedHomeScore ?? pick?.predicted_home_score ?? pick?.homeScore ?? null,
+      awayScore: pick?.predictedAwayScore ?? pick?.predicted_away_score ?? pick?.awayScore ?? null,
+      isDouble: !!(pick?.isDouble ?? pick?.is_double),
+      predictionId: pick?.id ?? null,
+    };
+  }
+
   buildPredictionsForm(): void {
-    // Clear array
-    while (this.predictionsArray.length) this.predictionsArray.removeAt(0);
-
+    this.predictionsArray.clear();
     this.selectedDoubleIndex = -1;
-    let foundFirstDouble = false;
-
+    const validators = [Validators.min(0), Validators.max(20), Validators.pattern(/^\d+$/)];
     this.fixtures.forEach((fixture, index) => {
-      const existing = this.predictions.find((p) => p.fixtureId === fixture.id);
-
-      const prevHome =
-        existing?.predictedHomeScore ??
-        existing?.predicted_home_score ??
-        existing?.homeScore ??
-        null;
-
-      const prevAway =
-        existing?.predictedAwayScore ??
-        existing?.predicted_away_score ??
-        existing?.awayScore ??
-        null;
-
-      const prevDouble = !!(existing?.isDouble ?? existing?.is_double ?? false);
-
-      let isDoubleInit = prevDouble;
-      if (prevDouble) {
-        if (!foundFirstDouble) {
-          foundFirstDouble = true;
-          this.selectedDoubleIndex = index;
-        } else {
-          isDoubleInit = false; // sanitize multiple doubles
-        }
-      }
-
-      const group = this.fb.group({
+      const pick = this.savedPick(fixture.id);
+      const selected = pick.isDouble && this.selectedDoubleIndex === -1;
+      if (selected) this.selectedDoubleIndex = index;
+      this.predictionsArray.push(this.fb.group({
         fixtureId: [fixture.id, Validators.required],
-        homeScore: [prevHome, [Validators.min(0)]], // empty by default if no prediction
-        awayScore: [prevAway, [Validators.min(0)]],
-        isDouble: [isDoubleInit],
-        predictionId: [existing?.id || null],
-      });
-
-      // Only disable double if an existing double is locked after kickoff.
-      // Allow users to select double even without scores entered yet
-      if (this.doubleLocked) {
-        group.get("isDouble")?.disable({ emitEvent: false });
-      }
-
-      this.predictionsArray.push(group);
+        homeScore: [pick.homeScore, validators],
+        awayScore: [pick.awayScore, validators],
+        isDouble: [selected],
+        predictionId: [pick.predictionId],
+      }));
     });
+  }
 
-    // reset & compute initial state
-    this.hasChanges = this.computeHasChanges();
+  private refreshKickoff(): void {
+    this.now = Date.now();
+    const next = this.fixtures.find(fixture => !this.isFixtureDisabled(fixture));
+    this.countdown = "";
+    if (next) {
+      const seconds = Math.ceil((Date.parse(next.matchDate) - this.now) / 1000);
+      const minutes = Math.floor(seconds / 60);
+      const hours = Math.floor(minutes / 60);
+      if (hours >= 24) this.countdown = `${Math.floor(hours / 24)}d ${hours % 24}h`;
+      else if (hours) this.countdown = `${hours}h ${minutes % 60}m`;
+      else this.countdown = minutes ? `${minutes}m` : `${seconds}s`;
+    }
 
-    // Rebuilding a gameweek must replace, rather than accumulate, listeners.
-    this.formChangesSubscription?.unsubscribe();
-    this.formChangesSubscription = this.predictionsForm.valueChanges.subscribe(
-      () => {
-        this.hasChanges = this.computeHasChanges();
-        this.updateDoubleCheckboxStates();
+    const lockedDouble = this.fixtures.findIndex(fixture => this.isDoubleLockedIn(fixture));
+    this.doubleLocked = lockedDouble >= 0;
+    // A draft must never be presented as the confirmed prediction after kickoff.
+    this.fixtures.forEach((fixture, index) => {
+      const group = this.predictionsArray.at(index);
+      if (this.isFixtureDisabled(fixture) && this.hasPredictionChanged(index)) {
+        group.patchValue(this.savedPick(fixture.id));
+        if (this.selectedDoubleIndex === index) this.selectedDoubleIndex = -1;
       }
-    );
+      if (this.doubleLocked && group.value.isDouble !== (index === lockedDouble)) {
+        group.patchValue({ isDouble: index === lockedDouble });
+      }
+    });
+    if (this.doubleLocked) this.selectedDoubleIndex = lockedDouble;
   }
 
-  hasExistingDouble(fixtureId: number): boolean {
-    return this.existingPredictions.some(
-      (p) =>
-        p.fixtureId === fixtureId &&
-        (p.isDouble === true || p.is_double === true)
-    );
+  private canSave(index: number): boolean {
+    const group = this.predictionsArray.at(index);
+    return !this.isFixtureDisabled(this.fixtures[index]) && group.valid &&
+      group.value.homeScore != null && group.value.awayScore != null &&
+      this.hasPredictionChanged(index);
   }
 
-  private hasPredictionChanged(index: number): boolean {
-    const formGroup = this.predictionsArray.at(index);
-    if (!formGroup) return false;
-
-    const fixture = this.fixtures[index];
-    const existing = this.existingPredictions.find(
-      (p) => p.fixtureId === fixture.id
-    );
-
-    const currHome = formGroup.get("homeScore")?.value;
-    const currAway = formGroup.get("awayScore")?.value;
-    const currDouble = !!formGroup.get("isDouble")?.value;
-
-    if (!existing) {
-      // if user provided any numeric values, it's a change
-      return currHome !== null || currAway !== null || currDouble === true;
-    }
-
-    const prevHome =
-      existing.predictedHomeScore ??
-      existing.predicted_home_score ??
-      existing.homeScore ??
-      null;
-    const prevAway =
-      existing.predictedAwayScore ??
-      existing.predicted_away_score ??
-      existing.awayScore ??
-      null;
-    const prevDouble = !!(existing.isDouble ?? existing.is_double ?? false);
-
-    return (
-      prevHome !== currHome ||
-      prevAway !== currAway ||
-      prevDouble !== currDouble
-    );
+  get changeCount(): number {
+    return this.fixtures.filter((_, index) => this.canSave(index)).length;
   }
 
-  onSubmit(): void {
-    if (this.predictionsForm.valid) {
-      this.saveAllPredictions();
-    } else {
-      this.error = this.message =
-        "Please fill in all prediction fields correctly";
-      this.messageType = "danger";
-    }
+  startsDay(index: number): boolean {
+    return index === 0 || new Date(this.fixtures[index].matchDate).toDateString() !==
+      new Date(this.fixtures[index - 1].matchDate).toDateString();
+  }
+
+  hasPredictionChanged(index: number): boolean {
+    const current = this.predictionsArray.at(index).value;
+    const saved = this.savedPick(current.fixtureId);
+    return saved.homeScore !== current.homeScore ||
+      saved.awayScore !== current.awayScore ||
+      saved.isDouble !== current.isDouble;
   }
 
   async saveAllPredictions(): Promise<void> {
-    if (!this.predictionsForm.valid) {
-      this.error = this.message =
-        "Please fill in all prediction fields correctly";
-      this.messageType = "danger";
-      return;
-    }
+    if (this.saving) return;
+    this.refreshKickoff();
+    const changes = this.predictionsArray.controls.filter((_, i) => this.canSave(i));
+    if (!changes.length) return;
 
     this.saving = true;
-    this.error = this.success = this.message = "";
-
-    const formData = this.predictionsForm.value.predictions;
-    const tasks: Promise<any>[] = [];
-
-    formData.forEach((prediction: any, index: number) => {
-      if (this.isFixtureDisabled(this.fixtures[index])) return;
-      if (!this.hasPredictionChanged(index)) return;
-
-      const hasBoth =
-        prediction.homeScore !== null &&
-        prediction.homeScore !== undefined &&
-        prediction.awayScore !== null &&
-        prediction.awayScore !== undefined;
-
-      // If no scores, skip (do not create empty prediction)
-      if (!hasBoth) return;
-
-      if (prediction.predictionId) {
-        tasks.push(
-          this.predictionService
-            .updatePrediction(
-              prediction.predictionId,
-              prediction.homeScore,
-              prediction.awayScore,
-              prediction.isDouble
-            )
-            .toPromise()
-        );
-      } else {
-        tasks.push(
-          this.predictionService
-            .createPrediction({
-              fixtureId: prediction.fixtureId,
-              homeScore: prediction.homeScore,
-              awayScore: prediction.awayScore,
-              isDouble: prediction.isDouble,
-            })
-            .toPromise()
-        );
-      }
-    });
-
-    if (tasks.length === 0) {
-      this.saving = false;
-      this.message = "No changes to save.";
-      this.messageType = "info";
-      this.hasChanges = false;
-      return;
-    }
-
+    this.failedFixtures.clear();
     try {
+      const tasks = changes.map(async group => {
+        const { fixtureId, predictionId, homeScore, awayScore, isDouble } = group.value;
+        const request = predictionId
+          ? this.predictionService.updatePrediction(predictionId, homeScore, awayScore, isDouble)
+          : this.predictionService.createPrediction({ fixtureId, homeScore, awayScore, isDouble });
+        const response = await firstValueFrom(request);
+        if (!response.success || !response.data?.id) throw new Error("Save failed");
+        return response.data;
+      });
+
+      // Only replace confirmed scores. Reloading the entire form discards other drafts.
       const results = await Promise.allSettled(tasks);
-      const succeeded = results.filter((r) => r.status === "fulfilled").length;
-      const failed = results.length - succeeded;
-
-      this.saving = false;
-
-      if (failed === 0) {
-        this.showToastMessage("Predictions saved successfully!", "success");
-        this.success = this.message = "";
-        this.messageType = "";
-      } else if (succeeded > 0) {
-        this.showToastMessage(
-          `Saved ${succeeded} change(s). ${failed} failed (likely already started or finished).`,
-          "error"
-        );
-        this.message = "";
-        this.messageType = "";
+      results.forEach((result, index) => {
+        const group = changes[index];
+        const id = group.value.fixtureId;
+        if (result.status === "rejected") {
+          this.failedFixtures.add(id);
+          return;
+        }
+        const saved = result.value;
+        if (saved.isDouble) {
+          this.predictions.forEach(pick => {
+            pick.isDouble = false;
+            pick.is_double = false;
+          });
+        }
+        this.predictions = this.predictions.filter(pick => pick.fixtureId !== id);
+        this.predictions.push(saved);
+        group.patchValue(this.savedPick(id));
+      });
+      this.refreshKickoff();
+      if (this.failedFixtures.size) {
+        this.toast.error("Couldn’t save all picks. Check the marked matches.");
       } else {
-        this.showToastMessage("Failed to save predictions.", "error");
-        this.error = this.message = "";
-        this.messageType = "";
+        this.toast.success("Predictions saved");
       }
-
-      this.hasChanges = false; // reset after successful attempt
-      this.loadFixturesAndPredictions();
-    } catch (e) {
+    } finally {
       this.saving = false;
-      this.error = this.message = "Error saving predictions";
-      this.messageType = "danger";
-      console.error("Error saving predictions:", e);
     }
   }
 
@@ -402,62 +324,21 @@ export class PredictionsComponent implements OnInit, OnDestroy {
     } else {
       this.selectedDoubleIndex = -1;
     }
-
-    this.hasChanges = this.computeHasChanges();
-  }
-
-  private updateDoubleCheckboxStates(): void {
-    // Update double checkbox states based on current form values
-    this.predictionsArray.controls.forEach((group, index) => {
-      const isDoubleControl = group.get("isDouble");
-      if (!isDoubleControl || this.doubleLocked) return;
-
-      const homeScore = group.get("homeScore")?.value;
-      const awayScore = group.get("awayScore")?.value;
-      const hasValidScores =
-        homeScore !== null &&
-        homeScore !== undefined &&
-        awayScore !== null &&
-        awayScore !== undefined &&
-        homeScore >= 0 &&
-        awayScore >= 0;
-
-      // If user has selected double but doesn't have valid scores, keep it enabled
-      // The validation will happen on submit
-      if (isDoubleControl.value === true) {
-        isDoubleControl.enable({ emitEvent: false });
-      }
-    });
   }
 
   isFixtureDisabled(fixture: any): boolean {
-    const matchDate = new Date(fixture.matchDate);
-    const now = new Date();
-    return (
-      now >= matchDate ||
-      fixture.status === "finished" ||
-      fixture.status === "live"
-    );
+    return this.now >= Date.parse(fixture.matchDate) || fixture.status !== "upcoming";
   }
 
   hasSubmittedPrediction(fixture: any): boolean {
-    const existing = this.existingPredictions.find(
-      (p) => p.fixtureId === fixture.id
-    );
-    if (!existing) return false;
-
-    const home =
-      existing.predictedHomeScore ?? existing.predicted_home_score ?? null;
-    const away =
-      existing.predictedAwayScore ?? existing.predicted_away_score ?? null;
-
-    return home !== null && away !== null;
+    const saved = this.savedPick(fixture.id);
+    return saved.homeScore !== null && saved.awayScore !== null;
   }
 
   // Double was applied and the fixture can no longer be edited.
   isDoubleLockedIn(fixture: any): boolean {
     return (
-      this.isFixtureDisabled(fixture) && this.hasExistingDouble(fixture.id)
+      this.isFixtureDisabled(fixture) && this.savedPick(fixture.id).isDouble
     );
   }
 
@@ -465,21 +346,6 @@ export class PredictionsComponent implements OnInit, OnDestroy {
   isMissedPrediction(fixture: any): boolean {
     return (
       this.isFixtureDisabled(fixture) && !this.hasSubmittedPrediction(fixture)
-    );
-  }
-
-  hasValidPrediction(index: number): boolean {
-    const group = this.predictionsArray.at(index);
-    if (!group) return false;
-    const h = group.get("homeScore")?.value;
-    const a = group.get("awayScore")?.value;
-    return (
-      h !== null &&
-      h !== undefined &&
-      a !== null &&
-      a !== undefined &&
-      h >= 0 &&
-      a >= 0
     );
   }
 
@@ -496,66 +362,5 @@ export class PredictionsComponent implements OnInit, OnDestroy {
 
   trackByFixtureId(index: number, fixture: any): number {
     return fixture.id;
-  }
-
-  getFormattedDate(date: string): string {
-    // Force JS to treat as UTC then convert to local
-    const utcDate = new Date(date);
-    const localDate = new Date(
-      utcDate.getUTCFullYear(),
-      utcDate.getUTCMonth(),
-      utcDate.getUTCDate(),
-      utcDate.getUTCHours(),
-      utcDate.getUTCMinutes(),
-      utcDate.getUTCSeconds()
-    );
-
-    return localDate.toLocaleString([], {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-
-  private computeDoubleLock(): boolean {
-    const now = new Date();
-    return this.existingPredictions.some((p) => {
-      if (!p.isDouble && !p.is_double) return false;
-      const fx = this.fixtures.find((f) => f.id === p.fixtureId);
-      if (!fx) return false;
-      return now >= new Date(fx.matchDate) || fx.status !== "upcoming";
-    });
-  }
-
-  private computeHasChanges(): boolean {
-    // loop through fixtures, reuse your existing "hasPredictionChanged" logic
-    for (let i = 0; i < this.fixtures.length; i++) {
-      // skip disabled fixtures
-      if (this.isFixtureDisabled(this.fixtures[i])) continue;
-
-      // require both scores to be set before we consider it a change worth saving
-      const fg = this.predictionsArray.at(i);
-      const h = fg?.get("homeScore")?.value;
-      const a = fg?.get("awayScore")?.value;
-      const hasBoth =
-        h !== null && h !== undefined && a !== null && a !== undefined;
-
-      if (hasBoth && this.hasPredictionChanged(i)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  showToastMessage(message: string, type: "success" | "error"): void {
-    this.toastMessage = message;
-    this.toastType = type;
-    this.showToast = true;
-
-    // Auto-hide toast after 3 seconds
-    setTimeout(() => {
-      this.showToast = false;
-    }, 3000);
   }
 }

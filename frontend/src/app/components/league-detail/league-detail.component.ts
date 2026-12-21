@@ -6,6 +6,7 @@ import { LeagueDetails, LeagueMember } from "../../models/league.model";
 import { FixtureService } from "../../services/fixture.service";
 import { User } from "../../models/user.model";
 import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
 
 @Component({
   selector: "app-league-detail",
@@ -20,11 +21,6 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
   showLeaveModal = false;
   showDeleteModal = false;
 
-  // Toast properties
-  showToast = false;
-  toastMessage = "";
-  toastType = "success"; // 'success' or 'error'
-
   // User predictions modal properties
   showUserPredictionsModal = false;
   selectedUser: User | null = null;
@@ -35,9 +31,10 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
   private subscriptions: Subscription[] = [];
 
   constructor(
+    private toast: ToastService,
     private route: ActivatedRoute,
     private router: Router,
-    private leagueService: LeagueService,
+    readonly leagueService: LeagueService,
     private fixtureService: FixtureService,
     private authService: AuthService
   ) {}
@@ -87,18 +84,6 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
     this.subscriptions.push(sub);
   }
 
-  copyJoinCode(joinCode: string): void {
-    navigator.clipboard
-      .writeText(joinCode)
-      .then(() => {
-        this.showToastMessage("League code copied to clipboard!", "success");
-      })
-      .catch((err) => {
-        console.error("Failed to copy join code:", err);
-        this.showToastMessage("Failed to copy league code", "error");
-      });
-  }
-
   openLeaveModal(): void {
     this.showLeaveModal = true;
   }
@@ -117,21 +102,16 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
       next: (response) => {
         if (response.success) {
           this.closeLeaveModal();
-          // Navigate with success message
-          this.router.navigate(["/leagues"], {
-            state: {
-              successMessage: `You have successfully left "${this.leagueDetails?.league?.name}"!`,
-              messageType: "success",
-            },
-          });
+          this.toast.success("Left the league");
+          this.router.navigate(["/leagues"]);
         } else {
-          this.error = response.message || "Failed to leave league";
+          this.toast.error("Couldn’t leave the league. Try again.");
         }
         this.loading = false;
       },
       error: (error) => {
         console.error("Error leaving league:", error);
-        this.error = "Error leaving league";
+        this.toast.error("Couldn’t leave the league. Try again.");
         this.loading = false;
       },
     });
@@ -149,21 +129,16 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
       next: (response) => {
         if (response.success) {
           this.closeDeleteModal();
-          // Navigate with success message
-          this.router.navigate(["/leagues"], {
-            state: {
-              successMessage: `League "${this.leagueDetails?.league?.name}" has been successfully deleted!`,
-              messageType: "success",
-            },
-          });
+          this.toast.success("League deleted");
+          this.router.navigate(["/leagues"]);
         } else {
-          this.error = response.message || "Failed to delete league";
+          this.toast.error("Couldn’t delete the league. Try again.");
         }
         this.loading = false;
       },
       error: (error) => {
         console.error("Error deleting league:", error);
-        this.error = "Error deleting league";
+        this.toast.error("Couldn’t delete the league. Try again.");
         this.loading = false;
       },
     });
@@ -281,16 +256,5 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
 
   isCurrentUser(member: LeagueMember): boolean {
     return member.id === this.currentUserId;
-  }
-
-  showToastMessage(message: string, type: "success" | "error"): void {
-    this.toastMessage = message;
-    this.toastType = type;
-    this.showToast = true;
-
-    // Auto-hide toast after 3 seconds
-    setTimeout(() => {
-      this.showToast = false;
-    }, 3000);
   }
 }

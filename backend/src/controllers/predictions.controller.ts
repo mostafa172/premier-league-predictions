@@ -17,6 +17,7 @@ export class PredictionsController {
   async createPrediction(req: AuthenticatedRequest, res: Response) {
     try {
       const { fixtureId, homeScore, awayScore, isDouble } = req.body;
+      res.locals.fixtureId = fixtureId;
       const userId = req.user?.id;
 
       if (!userId)
@@ -31,6 +32,7 @@ export class PredictionsController {
         homeScore < 0 ||
         awayScore < 0
       ) {
+        res.locals.reason = 'invalid_score';
         return res
           .status(400)
           .json({
@@ -43,6 +45,7 @@ export class PredictionsController {
         where: { userId, fixtureId },
       });
       if (existing) {
+        res.locals.reason = 'duplicate_pick';
         return res
           .status(400)
           .json({
@@ -57,12 +60,15 @@ export class PredictionsController {
           .status(404)
           .json({ success: false, message: "Fixture not found" });
 
+      res.locals.gameweek = fixture.gameweek;
       if (new Date() > new Date(fixture.deadline)) {
+        res.locals.reason = 'deadline_passed';
         return res
           .status(400)
           .json({ success: false, message: "Prediction deadline has passed" });
       }
       if (fixture.status !== "upcoming") {
+        res.locals.reason = 'fixture_closed';
         return res
           .status(400)
           .json({
@@ -94,6 +100,7 @@ export class PredictionsController {
           (p) => p.fixture && isFixtureLocked(p.fixture)
         );
         if (lockedDoubleExists) {
+          res.locals.reason = 'double_locked';
           return res.status(400).json({
             success: false,
             message:
@@ -121,6 +128,7 @@ export class PredictionsController {
         isDouble: Boolean(isDouble),
       });
 
+      Object.assign(res.locals, { predictionId: prediction.id, isDouble: prediction.isDouble });
       return res.json({
         success: true,
         data: prediction,
@@ -152,6 +160,7 @@ export class PredictionsController {
         homeScore < 0 ||
         awayScore < 0
       ) {
+        res.locals.reason = 'invalid_score';
         return res
           .status(400)
           .json({
@@ -170,12 +179,15 @@ export class PredictionsController {
           .json({ success: false, message: "Prediction not found" });
       }
 
+      Object.assign(res.locals, { fixtureId: prediction.fixtureId, gameweek: prediction.fixture.gameweek });
       if (new Date() > new Date(prediction.fixture.deadline)) {
+        res.locals.reason = 'deadline_passed';
         return res
           .status(400)
           .json({ success: false, message: "Prediction deadline has passed" });
       }
       if (prediction.fixture.status !== "upcoming") {
+        res.locals.reason = 'fixture_closed';
         return res.status(400).json({
           success: false,
           message:
@@ -211,6 +223,7 @@ export class PredictionsController {
           (p) => p.fixture && isFixtureLocked(p.fixture)
         );
         if (lockedDoubleExists) {
+          res.locals.reason = 'double_locked';
           return res.status(400).json({
             success: false,
             message:
@@ -241,6 +254,7 @@ export class PredictionsController {
         isDouble: Boolean(isDouble),
       });
 
+      res.locals.isDouble = prediction.isDouble;
       return res.json({
         success: true,
         data: prediction,
@@ -274,7 +288,9 @@ export class PredictionsController {
           .json({ success: false, message: "Prediction not found" });
       }
 
+      Object.assign(res.locals, { fixtureId: prediction.fixtureId, gameweek: prediction.fixture.gameweek });
       if (new Date() > new Date(prediction.fixture.deadline)) {
+        res.locals.reason = 'deadline_passed';
         return res
           .status(400)
           .json({

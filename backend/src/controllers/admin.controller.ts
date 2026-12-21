@@ -287,6 +287,7 @@ export class AdminController {
       }
 
       const report = await runSyncJob(job, {
+        requestId: res.locals.requestId, actorId: req.user?.id,
         dryRun: req.body?.dryRun === true,
         competition: req.body?.competition,
         season: req.body?.season,

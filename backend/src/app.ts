@@ -1,4 +1,8 @@
 /* filepath: backend/src/app.ts */
+import { audit, auditRequest } from './middleware/audit.middleware';
+import { authenticateToken } from './middleware/auth.middleware';
+import { browserActivity } from './controllers/audit.controller';
+import { recordAudit } from './services/audit';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -18,12 +22,14 @@ const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(helmet());
-app.use(cors());
-app.use(morgan('combined'));
+app.use(cors({ exposedHeaders: ['X-Request-Id'] }));
+app.use('/api', auditRequest);
+app.use(morgan(':method :status :response-time ms :res[x-request-id]'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes
+app.post('/api/activity', audit('activity.submit'), authenticateToken, browserActivity);
 app.use('/api/auth', authRoutes);
 app.use('/api/predictions', predictionsRoutes);
 app.use('/api/fixtures', fixturesRoutes);
@@ -32,7 +38,7 @@ app.use('/api/teams', teamsRoutes);
 app.use('/api/leagues', leaguesRoutes);
 
 // Health check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', audit('health'), (req, res) => {
     res.json({ 
         status: 'OK', 
         message: 'Premier League Predictions API is running with Sequelize!',
@@ -49,6 +55,7 @@ const startServer = async () => {
         startFootballSync();
 
         app.listen(PORT, () => {
+            void recordAudit({ source: 'system', action: 'system.start', outcome: 'success' });
             console.log(`🚀 Server running on port ${PORT}`);
             console.log(`🏥 Health check: http://localhost:${PORT}/api/health`);
             console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);

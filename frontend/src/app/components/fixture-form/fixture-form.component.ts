@@ -5,6 +5,7 @@ import { Router, ActivatedRoute } from "@angular/router";
 import { TeamService } from "../../services/team.service";
 import { FixtureService } from "../../services/fixture.service";
 import { Team } from "../../models/team.model";
+import { ToastService } from "../../services/toast.service";
 
 @Component({
   selector: "app-fixture-form",
@@ -20,6 +21,7 @@ export class FixtureFormComponent implements OnInit {
   fixtureId?: number;
 
   constructor(
+    private toast: ToastService,
     private fb: FormBuilder,
     private teamService: TeamService,
     private fixtureService: FixtureService,
@@ -101,7 +103,7 @@ export class FixtureFormComponent implements OnInit {
 
       // Validate different teams
       if (formData.homeTeamId === formData.awayTeamId) {
-        alert("Home and away teams must be different");
+        this.toast.error("Select different home and away teams.");
         return;
       }
 
@@ -119,9 +121,12 @@ export class FixtureFormComponent implements OnInit {
 
       operation.subscribe({
         next: (response) => {
-          console.log(
-            `Fixture ${this.isEdit ? "updated" : "created"} successfully`
-          );
+          if (!response.success) {
+            this.loading = false;
+            this.toast.error("Couldn’t save the fixture. Try again.");
+            return;
+          }
+          this.toast.success(this.isEdit ? "Fixture updated" : "Fixture created");
           this.router.navigate(["/fixtures"]);
         },
         error: (error) => {
@@ -129,6 +134,7 @@ export class FixtureFormComponent implements OnInit {
             `Error ${this.isEdit ? "updating" : "creating"} fixture:`,
             error
           );
+          this.toast.error("Couldn’t save the fixture. Try again.");
           this.loading = false;
         },
       });
@@ -141,7 +147,7 @@ export class FixtureFormComponent implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate(["/fixtures"]);
+    this.router.navigate([this.isEdit ? "/fixtures" : "/admin"]);
   }
 
   // Validation helper methods

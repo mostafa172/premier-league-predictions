@@ -141,7 +141,7 @@
   }
 
   &.outcome-away {
-    border-left-color: #f87171;
+    border-left-color: var(--error-color);
   }
 
   &.outcome-draw {

@@ -6,6 +6,7 @@
         "jasmine"
       ]
     },
+    "exclude": ["node_modules", "dist"],
     "include": [
       "src/**/*.spec.ts",
       "src/**/*.test.ts",

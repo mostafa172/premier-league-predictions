@@ -1,0 +1,55 @@
+:host { display: block; font-size: var(--text-sm); }
+section { padding-block: 2rem; }
+a, b { color: var(--primary-color); }
+h1 { margin: .6rem 0 1.5rem; }
+form, details {
+  background: var(--card-background);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+form {
+  padding: 1rem;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+label { min-width: 0; font-weight: 600; }
+.form-control { margin-top: .4rem; width: 100%; min-width: 0; }
+.controls { grid-column: span 2; display: flex; align-items: end; justify-content: end; gap: .6rem; }
+p, summary, .context { color: var(--text-muted); }
+p, .more { margin: 1.25rem 0; }
+details { margin-bottom: .45rem; }
+summary {
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 1.2fr 1.6fr 1.2fr .7fr 1.1fr auto;
+  align-items: center;
+  padding: 1rem;
+  gap: .6rem;
+  overflow-wrap: anywhere;
+}
+summary::-webkit-details-marker { display: none; }
+strong { color: var(--text-primary); }
+time { font-variant-numeric: tabular-nums; }
+details[open] i { transform: rotate(180deg); }
+.context { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1rem; border-top: 1px solid var(--border-color); }
+code { overflow-wrap: anywhere; }
+[data-state=failure], [role=alert] { color: var(--error-color); }
+[data-state=skipped], [data-state=aborted] { color: var(--warning-color); }
+@media (max-width: 960px) {
+  form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  summary { grid-template-columns: 1fr auto; font-size: var(--text-xs); }
+  summary strong { grid-area: 1 / 1; font-size: var(--text-sm); }
+  summary b { grid-area: 1 / 2; }
+  summary i { justify-self: end; }
+}
+.filter-toggle { display: none; }
+@media (max-width: 680px) {
+  .filter-toggle { display: inline-flex; margin-bottom: .6rem; }
+  form:not(.expanded) { display: none; }
+}
+@media (max-width: 520px) {
+  form { grid-template-columns: 1fr; }
+  .controls { grid-column: auto; }
+  .controls button { flex: 1; }
+}

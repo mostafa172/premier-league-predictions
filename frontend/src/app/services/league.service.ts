@@ -1,7 +1,9 @@
+import { ActivityService } from "./activity.service";
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AuthService } from './auth.service';
+import { ToastService } from './toast.service';
 import { environment } from 'src/environments/environment';
 import { 
   League, 
@@ -22,7 +24,23 @@ import {
 export class LeagueService {
   private readonly API_URL = environment.apiUrl;
 
-  constructor(private http: HttpClient, private authService: AuthService) {}
+  constructor(
+    private activity: ActivityService,
+    private http: HttpClient,
+    private authService: AuthService,
+    private toast: ToastService
+  ) {}
+
+  async copyJoinCode(code: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(code);
+      void this.activity.report("leagues.code_copied");
+      this.toast.success('League code copied');
+    } catch {
+      void this.activity.report('leagues.copy_failed');
+      this.toast.error('Couldn’t copy the code. Select it and copy it manually.');
+    }
+  }
 
   private getHeaders(): HttpHeaders {
     const token = this.authService.getToken();

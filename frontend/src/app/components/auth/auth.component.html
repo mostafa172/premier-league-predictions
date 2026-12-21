@@ -17,10 +17,6 @@
       <p>{{ isLoginMode ? "Continue your run up the table." : "Start making your matchday calls." }}</p>
     </div>
 
-    <div class="success-message" *ngIf="successMessage">
-      {{ successMessage }}
-    </div>
-
     <form
       [formGroup]="isLoginMode ? loginForm : registerForm"
       (ngSubmit)="onSubmit()"
