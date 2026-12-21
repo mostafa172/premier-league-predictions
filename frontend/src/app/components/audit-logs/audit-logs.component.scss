@@ -48,8 +48,8 @@ code { overflow-wrap: anywhere; }
   .filter-toggle { display: inline-flex; margin-bottom: .6rem; }
   form:not(.expanded) { display: none; }
 }
-@media (max-width: 520px) {
-  form { grid-template-columns: 1fr; }
+@media (max-width: 600px) {
+  form { grid-template-columns: minmax(0, 1fr); }
   .controls { grid-column: auto; }
   .controls button { flex: 1; }
 }

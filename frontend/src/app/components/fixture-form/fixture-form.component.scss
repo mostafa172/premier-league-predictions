@@ -59,8 +59,12 @@
 
 .form-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
+}
+
+.score-section .form-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .form-group { min-width: 0; }
@@ -158,7 +162,7 @@
 @media (max-width: 48rem) {
   .teams-section { grid-template-columns: 1fr; }
   .vs-divider { width: 100%; height: var(--touch-target); margin: calc(-1 * var(--space-2)) 0 var(--space-2); border-radius: var(--radius-sm); }
-  .form-row { grid-template-columns: 1fr; gap: 0; }
+  .form-row, .score-section .form-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .score-section .form-group { margin-bottom: var(--space-4); }
   .score-section .form-group:last-child { margin-bottom: 0; }
 }

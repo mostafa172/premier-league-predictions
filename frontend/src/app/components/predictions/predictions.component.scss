@@ -1,4 +1,4 @@
-.metadata { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.metadata, .kickoff { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; }
 h2 {
   font-size: 0.8125rem;
   font-weight: 650;
@@ -24,12 +24,14 @@ h2 {
 }
 
 .metadata {
-  position: relative;
   min-height: var(--touch-target);
   font-weight: 600;
   font-size: 0.75rem;
   color: var(--text-muted);
-  gap: 0.25rem;
+  &:has(.h2h-dots) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
 
   .double, > .multiplier { margin-left: auto; }
 }
@@ -193,9 +195,6 @@ h2 {
 }
 
 .h2h-dots {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   min-width: var(--touch-target);
   justify-content: center;
   display: inline-flex;

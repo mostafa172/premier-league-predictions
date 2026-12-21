@@ -40,11 +40,13 @@
           [class.is-double]="predictionsArray.at(i).value.isDouble"
           [class.edited]="!isFixtureDisabled(fixture) && hasPredictionChanged(i)">
           <div class="metadata">
-            <time [attr.datetime]="fixture.matchDate">{{ fixture.matchDate | date:'HH:mm' }}<ng-container *ngIf="fixture.competitionCode && fixture.competitionCode !== 'PL'"> · {{ fixture.competitionCode }}</ng-container></time>
-            <ng-container *ngIf="!isFixtureDisabled(fixture); else locked">
-              <span class="draft" *ngIf="hasPredictionChanged(i)">
+            <div class="kickoff">
+              <time [attr.datetime]="fixture.matchDate">{{ fixture.matchDate | date:'HH:mm' }}<ng-container *ngIf="fixture.competitionCode && fixture.competitionCode !== 'PL'"> · {{ fixture.competitionCode }}</ng-container></time>
+              <span class="draft" *ngIf="!isFixtureDisabled(fixture) && hasPredictionChanged(i)">
                 <i class="fas fa-pen" aria-hidden="true"></i> Unsaved
               </span>
+            </div>
+            <ng-container *ngIf="!isFixtureDisabled(fixture); else locked">
               <ng-container *ngTemplateOutlet="h2hDots; context: { fixture: fixture }"></ng-container>
               <label class="double" *ngIf="!doubleLocked" title="Double points for one match per gameweek">
                 <input type="checkbox" formControlName="isDouble" (change)="onDoubleChange(i)"
