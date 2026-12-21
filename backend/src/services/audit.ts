@@ -22,7 +22,7 @@ const reasons = new Set(['deadline_passed', 'double_locked', 'duplicate_pick', '
 
 export function eventDetails(input: Record<string, unknown>) {
   const result: Record<string, number | boolean | string> = {};
-  for (const key of ['fixtureId', 'predictionId', 'leagueId', 'userId', 'teamId', 'syncRunId', 'gameweek']) {
+  for (const key of ['fixtureId', 'externalId', 'predictionId', 'leagueId', 'userId', 'teamId', 'syncRunId', 'gameweek']) {
     const id = positiveId(input[key]);
     if (id && (key !== 'gameweek' || id <= 38)) result[key] = id;
   }
@@ -33,6 +33,12 @@ export function eventDetails(input: Record<string, unknown>) {
   for (const key of ['isDouble', 'dryRun']) {
     const value = input[key];
     if (typeof value === 'boolean') result[key] = value;
+  }
+  if (typeof input.competition === 'string' && /^[A-Z0-9]{2,12}$/.test(input.competition)) {
+    result.competition = input.competition;
+  }
+  if (typeof input.page === 'string' && ['predictions','fixtures','leaderboard','leagues','admin','auth'].includes(input.page)) {
+    result.page = input.page;
   }
   if (typeof input.reason === 'string' && reasons.has(input.reason)) result.reason = input.reason;
   return result;

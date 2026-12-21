@@ -20,6 +20,7 @@ interface FixtureAttributes {
   homeScore?: number;
   awayScore?: number;
   deadline: Date;
+  competitionCode?: string | null;
   externalId?: number | null;
   syncSource?: string | null;
   lastSyncedAt?: Date | null;
@@ -28,7 +29,7 @@ interface FixtureAttributes {
   updatedAt?: Date;
 }
 
-interface FixtureCreationAttributes extends Optional<FixtureAttributes, 'id' | 'homeScore' | 'awayScore' | 'externalId' | 'syncSource' | 'lastSyncedAt' | 'resultVerifiedAt' | 'createdAt' | 'updatedAt'> {}
+interface FixtureCreationAttributes extends Optional<FixtureAttributes, 'id' | 'homeScore' | 'awayScore' | 'competitionCode' | 'externalId' | 'syncSource' | 'lastSyncedAt' | 'resultVerifiedAt' | 'createdAt' | 'updatedAt'> {}
 
 export class Fixture extends Model<FixtureAttributes, FixtureCreationAttributes> implements FixtureAttributes {
   public id!: number;
@@ -40,6 +41,7 @@ export class Fixture extends Model<FixtureAttributes, FixtureCreationAttributes>
   public homeScore?: number;
   public awayScore?: number;
   public deadline!: Date;
+  public competitionCode?: string | null;
   public externalId?: number | null;
   public syncSource?: string | null;
   public lastSyncedAt?: Date | null;
@@ -141,6 +143,9 @@ Fixture.init(
     deadline: {
       type: DataTypes.DATE,
       allowNull: false,
+    },
+    competitionCode: {
+      type: DataTypes.STRING(12), allowNull: true, field: 'competition_code',
     },
     externalId: {
       type: DataTypes.INTEGER,

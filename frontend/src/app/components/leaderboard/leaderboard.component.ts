@@ -29,8 +29,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
   
   // User predictions modal properties
   showUserPredictionsModal = false;
-  selectedUser: User | null = null;
-  allUsers: User[] = [];
+  selectedUser: Pick<User, "id" | "username"> | null = null;
   currentGameweek = 1;
 
   constructor(
@@ -46,7 +45,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     });
     
     this.loadLeaderboard();
-    this.loadAllUsers();
+
   }
 
   ngOnDestroy(): void {
@@ -98,30 +97,13 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     return entry.userId;
   }
 
-  loadAllUsers(): void {
-    this.predictionService.getLeaderboard().subscribe({
-      next: (response) => {
-        if (response.success) {
-          this.allUsers = response.data.map((entry: any) => ({
-            id: entry.userId,
-            username: entry.username
-          }));
-        }
-      },
-      error: (error) => {
-        console.error('Error loading users:', error);
-      }
-    });
-  }
-
   onUserClick(entry: LeaderboardEntry): void {
     // Don't open modal for current user
     if (entry.username === this.currentUsername) {
       return;
     }
 
-    // Find the user in allUsers array
-    this.selectedUser = this.allUsers.find(user => user.id === entry.userId) || null;
+    this.selectedUser = { id: entry.userId, username: entry.username };
     
     if (this.selectedUser) {
       // Get the closest gameweek before opening the modal

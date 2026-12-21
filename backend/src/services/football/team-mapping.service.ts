@@ -53,12 +53,12 @@ export class TeamResolver {
     this.byName.set(normalizeTeamName(team.name), team);
   }
 
-  private find(providerTeam: ProviderTeam): Team | undefined {
+  find(providerTeam: ProviderTeam, strictName = false): Team | undefined {
     const linked = this.byExternalId.get(providerTeam.externalId);
     if (linked) return linked;
 
     const candidate =
-      (providerTeam.tla
+      (!strictName && providerTeam.tla
         ? this.byAbbreviation.get(providerTeam.tla.toUpperCase())
         : undefined) || this.byName.get(normalizeTeamName(providerTeam.name));
 

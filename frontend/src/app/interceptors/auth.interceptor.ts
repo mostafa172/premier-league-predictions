@@ -9,11 +9,12 @@ import {
 } from "@angular/common/http";
 import { Observable, throwError } from "rxjs";
 import { catchError } from "rxjs/operators";
+import { ErrorMonitor } from "../services/error-monitor.service";
 import { AuthService } from "../services/auth.service";
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
-  constructor(private authService: AuthService) {}
+  constructor(private authService: AuthService, private monitor: ErrorMonitor) {}
 
   intercept(
     req: HttpRequest<any>,
@@ -39,6 +40,7 @@ export class AuthInterceptor implements HttpInterceptor {
 
     return next.handle(req).pipe(
       catchError((error: HttpErrorResponse) => {
+        if (error.status === 0) this.monitor.report("error.network");
         // Handle 401/403 errors globally
         console.log(
           "❌ HTTP Error in interceptor:",

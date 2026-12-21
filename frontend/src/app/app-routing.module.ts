@@ -45,9 +45,19 @@ const routes: Routes = [
     loadComponent: () => import("./components/admin/admin.component").then(m => m.AdminComponent),
   },
   {
+    path: "admin/errors",
+    canActivate: [AuthGuard, adminOnly],
+    loadComponent: () => import("./components/monitor/monitor.component").then(m => m.MonitorComponent),
+  },
+  {
     path: "admin/audit-logs",
     canActivate: [AuthGuard, adminOnly],
     loadComponent: () => import("./components/audit-logs/audit-logs.component").then(m => m.AuditLogsComponent),
+  },
+  {
+    path: "admin/import-fixtures",
+    canActivate: [AuthGuard, adminOnly],
+    loadComponent: () => import("./components/fixture-import/fixture-import.component").then(m => m.FixtureImportComponent),
   },
   {
     path: "admin/fixtures",

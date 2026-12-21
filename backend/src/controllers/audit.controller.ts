@@ -22,6 +22,7 @@ export const listAuditEvents: RequestHandler = async (req: AuthenticatedRequest,
 };
 
 const browserActions = new Set([
+  'error.runtime', 'error.type', 'error.range', 'error.network',
   'theme.dark', 'theme.light', 'auth.logout', 'predictions.history_opened',
   'predictions.rules_opened', 'leagues.code_copied', 'leagues.copy_failed'
 ]);
@@ -30,7 +31,8 @@ export const browserActivity: RequestHandler = (req, res) => {
   const { action, fixtureId, gameweek } = req.body ?? {};
   if (!browserActions.has(action)) return res.sendStatus(400);
   Object.assign(res.locals, {
-    browser: true, action, clientFailure: action === 'leagues.copy_failed',
+    browser: true, action, clientFailure: action.startsWith('error.') || action === 'leagues.copy_failed',
+    page: action.startsWith('error.') ? req.body.page : undefined,
     fixtureId: action === 'predictions.history_opened' ? fixtureId : undefined,
     gameweek: action.startsWith('predictions.') ? gameweek : undefined
   });

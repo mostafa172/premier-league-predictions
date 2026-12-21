@@ -1,47 +1,6 @@
-.leagues-container {
-  width: min(100%, var(--page-width));
-  margin-inline: auto;
-  padding: clamp(1.5rem, 4vw, 3rem) var(--page-gutter);
-}
-
-.leagues-header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--space-5);
-  margin-bottom: var(--space-8);
-
-  h2 { margin: var(--space-1) 0; font-size: var(--text-2xl); }
-  p { margin: 0; color: var(--text-secondary); }
-}
-
-.eyebrow {
-  color: var(--primary-color);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.section {
-  padding: clamp(1rem, 3vw, 1.75rem);
-
-  > h3 { margin-bottom: var(--space-5); }
-}
-
-.leagues-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: var(--space-4);
-}
-
+.header-actions { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.8rem; }
+.my-leagues h3 { color:var(--text-secondary); font-size:.9rem; }
+.leagues-grid { display:grid; gap:.9rem; }
 .league-card {
   min-width: 0;
   padding: var(--space-5);
@@ -57,7 +16,7 @@
 
 .league-header {
   align-items: flex-start;
-  margin-bottom: var(--space-4);
+  margin-bottom:.6rem;
 
   h4 {
     min-width: 0;
@@ -91,15 +50,14 @@
 .creator-badge { color: var(--warning-color); background: rgba(245, 158, 11, .08); }
 
 .description {
-  min-height: 2.8em;
-  margin: 0 0 var(--space-5);
+  margin: 0 0 .4rem;
   overflow-wrap: anywhere;
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
 
 .league-meta {
-  align-items: end;
+  align-items: center;
 
   .creator {
     min-width: 0;
@@ -111,8 +69,8 @@
 
 .meta-right {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
@@ -183,14 +141,10 @@
 
 
 @media (max-width: 44rem) {
-  .leagues-header { align-items: stretch; flex-direction: column; }
-  .header-actions { display: grid; grid-template-columns: 1fr 1fr; }
-  .header-actions .btn-outline { grid-column: 1 / -1; }
-  .league-header,
-  .league-meta { flex-direction: column; }
-  .league-badges { justify-content: flex-start; }
-  .meta-right { align-items: stretch; }
-  .view-btn { width: 100%; }
+  .league-meta { flex-direction:column; align-items:flex-start; gap:.5rem; }
+  .view-btn { font-size:.83rem; padding:.65rem .8rem; }
+  .meta-right { justify-content:space-between; width:100%; }
+  .header-actions .btn { flex:1; padding-inline:.5rem; }
   .modal-footer { flex-direction: column-reverse; }
   .modal-footer .btn { width: 100%; }
 }

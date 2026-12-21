@@ -1,3 +1,5 @@
+import { errorSummary } from '../controllers/monitor.controller';
+import { fixtureImport, importOptions } from '../controllers/fixture-import.controller';
 import { listAuditEvents } from '../controllers/audit.controller';
 import { audit } from '../middleware/audit.middleware';
 /* filepath: backend/src/routes/admin.routes.ts */
@@ -7,6 +9,12 @@ import { authenticateToken } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/admin.middleware';
 
 const router = Router();
+
+router.get('/errors', audit('admin.errors'), authenticateToken, requireAdmin, errorSummary);
+
+router.get('/fixture-import/options', audit('admin.import_options'), authenticateToken, requireAdmin, importOptions);
+router.get('/fixture-import', audit('admin.search_fixtures'), authenticateToken, requireAdmin, fixtureImport);
+router.post('/fixture-import', audit('admin.import_fixtures'), authenticateToken, requireAdmin, fixtureImport);
 
 router.get('/audit-logs', audit('admin.audit_logs'), authenticateToken, requireAdmin, listAuditEvents);
 

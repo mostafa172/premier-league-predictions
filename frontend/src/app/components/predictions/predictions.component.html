@@ -1,91 +1,37 @@
-<div class="picks">
-  <header class="week">
-    <div class="week-title">
-      <h1>
-        Gameweek {{ gameweek }}
-        <i class="fas fa-chevron-down" aria-hidden="true"></i>
-        <select aria-label="Select gameweek" [ngModel]="gameweek" [disabled]="saving"
-          (ngModelChange)="onGameweekChange($event)">
+<div class="match-page">
+  <header class="pitch">
+    <div class="pitch-line">
+      <h1 class="week-picker">Gameweek {{ gameweek }} <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        <select [disabled]="saving" aria-label="Select gameweek" [ngModel]="gameweek" (ngModelChange)="onGameweekChange($event)">
           <option *ngFor="let gw of gameweeks" [ngValue]="gw">Gameweek {{ gw }}</option>
         </select>
       </h1>
-      <button class="rules-toggle" type="button" [attr.aria-expanded]="showRules"
-        (click)="toggleRules()">{{ showRules ? 'Hide rules' : 'Rules' }}</button>
+      <button class="btn" [attr.aria-expanded]="showRules" aria-controls="rules" (click)="toggleRules()">
+        <i class="fas" [class.fa-book-open]="!showRules" [class.fa-times]="showRules" aria-hidden="true"></i>
+        {{ showRules ? 'Close' : 'Rules' }}
+      </button>
     </div>
-    <ng-container *ngIf="fixtures.length">
-      <div class="week-summary">
-        <span *ngIf="countdown">Next kickoff in {{ countdown }}</span>
-        <strong *ngIf="!countdown || getGameweekTotalPoints()">{{ getGameweekTotalPoints() }} pts</strong>
-      </div>
-    </ng-container>
+    <div *ngIf="fixtures.length" class="pitch-line pitch-sub">
+      <strong class="week-points">{{ getGameweekTotalPoints() }} pts</strong>
+      <span *ngIf="countdown">Next kickoff in {{ countdown }}</span>
+    </div>
   </header>
-
-  <div class="scoring-rules" *ngIf="showRules">
-    <div class="rules-content">
-      <h3><i class="fas fa-trophy"></i> How Prediction Scoring Works</h3>
-
-      <div class="rules-list">
-        <div class="rule-row">
-          <div class="rule-icon">🎯</div>
-          <div class="rule-content">
-            <div class="rule-title">Exact Score</div>
-          </div>
-          <div class="rule-points">+4 pts</div>
-        </div>
-
-        <div class="rule-row">
-          <div class="rule-icon">📊</div>
-          <div class="rule-content">
-            <div class="rule-title">Goal Difference</div>
-          </div>
-          <div class="rule-points">+2 pts</div>
-        </div>
-
-        <div class="rule-row">
-          <div class="rule-icon">🏆</div>
-          <div class="rule-content">
-            <div class="rule-title">Winner</div>
-          </div>
-          <div class="rule-points">+1 pt</div>
-        </div>
-
-        <div class="rule-row">
-          <div class="rule-icon">🤝</div>
-          <div class="rule-content">
-            <div class="rule-title">Draw</div>
-          </div>
-          <div class="rule-points">+2 pts</div>
-        </div>
-
-        <div class="rule-row special">
-          <div class="rule-icon">⚡</div>
-          <div class="rule-content">
-            <div class="rule-title">Double</div>
-            <div class="warning-note">Only one double fixture per gameweek</div>
-          </div>
-          <div class="rule-points multiplier">×2</div>
-        </div>
-      </div>
-
-      <div class="rules-summary">
-        <h4>📋 Quick Summary</h4>
-        <ul>
-          <li>
-            Points stack! Exact score = 4 + 2 + 1 =
-            <strong>7 points total</strong>
-          </li>
-          <li>Double points apply to your total score for that fixture</li>
-          <li>Only one double per gameweek</li>
-        </ul>
-      </div>
-    </div>
-  </div>
+  <section id="rules" class="rules card" [hidden]="!showRules">
+    <h2>How you score</h2>
+    <p>Points add up. An exact 2–1 win earns 7 points. An exact draw earns 8.</p>
+    <div class="pitch-line"><span>Correct winner</span><b>+1 pt</b></div>
+    <div class="pitch-line"><span>Correct draw</span><b>+2 pts</b></div>
+    <div class="pitch-line"><span>Same goal difference</span><b>+2 pts</b></div>
+    <div class="pitch-line"><span>Exact score</span><b>+4 pts</b></div>
+    <div class="pitch-line"><strong><i class="fas fa-bolt"></i> Double pick</strong><b>2×</b></div>
+    <small>Double one match per gameweek. You can move the bonus until your chosen match kicks off.</small>
+  </section>
 
   <div *ngIf="loadError" role="alert" class="alert alert-danger">{{ loadError }}</div>
   <p *ngIf="loading" role="status">Loading predictions…</p>
   <p *ngIf="!loading && !loadError && !fixtures.length">No fixtures for Gameweek {{ gameweek }}.</p>
   <form *ngIf="!loading && fixtures.length" [formGroup]="predictionsForm" (ngSubmit)="saveAllPredictions()">
-    <p *ngIf="doubleLocked" class="lock-note">Your Double is locked for this gameweek.</p>
+    <p *ngIf="doubleLocked" class="lock-note" role="status"><i class="fas fa-lock" aria-hidden="true"></i> Your 2× pick is locked for this gameweek.</p>
     <div formArrayName="predictions">
       <ng-container *ngFor="let fixture of fixtures; index as i; trackBy: trackByFixtureId">
         <h2 *ngIf="startsDay(i)">{{ fixture.matchDate | date:'EEEE, d MMMM' }}</h2>
@@ -94,7 +40,7 @@
           [class.is-double]="predictionsArray.at(i).value.isDouble"
           [class.edited]="!isFixtureDisabled(fixture) && hasPredictionChanged(i)">
           <div class="metadata">
-            <time [attr.datetime]="fixture.matchDate">{{ fixture.matchDate | date:'HH:mm' }}</time>
+            <time [attr.datetime]="fixture.matchDate">{{ fixture.matchDate | date:'HH:mm' }}<ng-container *ngIf="fixture.competitionCode && fixture.competitionCode !== 'PL'"> · {{ fixture.competitionCode }}</ng-container></time>
             <ng-container *ngIf="!isFixtureDisabled(fixture); else locked">
               <span class="draft" *ngIf="hasPredictionChanged(i)">
                 <i class="fas fa-pen" aria-hidden="true"></i> Unsaved

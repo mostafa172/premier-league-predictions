@@ -17,6 +17,11 @@ import adminRoutes from './routes/admin.routes';
 import teamsRoutes from './routes/teams.routes';
 import leaguesRoutes from './routes/leagues.routes';
 
+// Preserve Node's default fatal exit behavior. A dying process cannot rely on Postgres.
+process.on('uncaughtExceptionMonitor', (_error, origin) => {
+    console.error(JSON.stringify({ action: 'system.crash', origin, at: new Date() }));
+});
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 

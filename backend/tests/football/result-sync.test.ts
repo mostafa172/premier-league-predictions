@@ -319,6 +319,19 @@ describe('results poller gating', () => {
     expect(result.apiRequests).toBe(0);
   });
 
+  it('fetches results separately for a second competition sharing a gameweek', async () => {
+    mocks.store.candidates = [
+      fixtureRow({ id: 1, externalId: 1 }),
+      fixtureRow({ id: 2, externalId: 2, competitionCode: 'CL' }),
+    ];
+    const listMatches = vi.fn(async ({ competition }) => [
+      match({ externalId: competition === 'CL' ? 2 : 1, competitionCode: competition })
+    ]);
+    await syncResults({ name: 'football-data', requestCount: 2, listMatches } as never, 'PL', report(), options);
+    expect(listMatches.mock.calls.map(([q]) => q.competition)).toEqual(['PL', 'CL']);
+    expect(mocks.store.candidates.map(f => f.status)).toEqual(['finished', 'finished']);
+  });
+
   it('asks the provider once for a whole day of candidates', async () => {
     mocks.store.candidates = [
       fixtureRow({ id: 1, externalId: 1 }),

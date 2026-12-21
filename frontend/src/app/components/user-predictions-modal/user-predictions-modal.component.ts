@@ -24,18 +24,19 @@ interface UserPredictionData {
 export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChanges {
   @Input() isOpen = false;
   @Input() currentGameweek = 1;
-  @Input() selectedUser: User | null = null;
+  @Input() selectedUser: Pick<User, "id" | "username"> | null = null;
 
   @Output() isOpenChange = new EventEmitter<boolean>();
   @Output() closed = new EventEmitter<void>();
   // Back-compat for parent listening to (close)
   @Output() close = new EventEmitter<void>();
 
+  gameweeks = Array.from({length: 38}, (_, i) => i + 1);
   selectedGameweek = 1;
   userPredictionData: UserPredictionData | null = null;
   loading = false;
   error = '';
-  private subscriptions: Subscription[] = [];
+  private request?: Subscription;
   private currentUserId: number | null = null;
 
   constructor(private predictionService: PredictionService, private authService: AuthService) {}
@@ -45,36 +46,18 @@ export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChang
     const me = this.authService.getCurrentUser();
     this.currentUserId = me?.id ?? null;
     
-    // If a user is pre-selected, load their predictions
-    if (this.selectedUser) {
-      this.loadUserPredictions();
-    }
   }
 
   ngOnDestroy(): void {
-    this.subscriptions.forEach(sub => sub.unsubscribe());
+    this.request?.unsubscribe();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['isOpen'] && this.isOpen) {
-      // Reset transient UI state on open
-      this.loading = false;
-      this.error = '';
+    if (!this.isOpen || !this.selectedUser) {
+      this.request?.unsubscribe();
+      return;
     }
-    if (changes['currentGameweek']) {
-      // Update selected gameweek when currentGameweek input changes
-      this.selectedGameweek = this.currentGameweek;
-      if (this.selectedUser) {
-        this.loadUserPredictions();
-      }
-    }
-    if (changes['selectedUser'] && this.selectedUser) {
-      // If a user is pre-selected from parent, load their predictions
-      this.loadUserPredictions();
-    }
-    
-    // Handle case where modal opens with both user and gameweek set
-    if (this.isOpen && this.selectedUser && this.currentGameweek) {
+    if (changes['isOpen'] || changes['currentGameweek'] || changes['selectedUser']) {
       this.selectedGameweek = this.currentGameweek;
       this.loadUserPredictions();
     }
@@ -99,7 +82,8 @@ export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChang
     this.error = '';
     this.userPredictionData = null;
 
-    const sub = this.predictionService.getOtherUserPredictions(this.selectedUser.id, this.selectedGameweek)
+    this.request?.unsubscribe();
+    this.request = this.predictionService.getOtherUserPredictions(this.selectedUser.id, this.selectedGameweek)
       .subscribe({
         next: (response) => {
           this.loading = false;
@@ -116,7 +100,7 @@ export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChang
         }
       });
 
-    this.subscriptions.push(sub);
+
   }
 
   getPredictionForFixture(fixtureId: number): any {

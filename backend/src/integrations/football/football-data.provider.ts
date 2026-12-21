@@ -160,6 +160,11 @@ export class FootballDataProvider implements FootballProvider {
     return this.requests;
   }
 
+  async listCompetitions() {
+    const result = await this.get<{ competitions: RawCompetition[] }>('/competitions');
+    return result.competitions.map(({ code, name }) => ({ code, name }));
+  }
+
   async getCompetition(
     code: string,
     season?: string

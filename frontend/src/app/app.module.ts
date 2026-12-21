@@ -1,5 +1,6 @@
 /* filepath: frontend/src/app/app.module.ts */
-import { NgModule } from "@angular/core";
+import { ErrorMonitor } from "./services/error-monitor.service";
+import { ErrorHandler, NgModule } from "@angular/core";
 import { BrowserModule } from "@angular/platform-browser";
 import { BrowserAnimationsModule } from "@angular/platform-browser/animations";
 import { HTTP_INTERCEPTORS, HttpClientModule } from "@angular/common/http";
@@ -53,6 +54,8 @@ import { AuthInterceptor } from "./interceptors/auth.interceptor";
     RouterModule,
   ],
   providers: [
+    ErrorMonitor,
+    { provide: ErrorHandler, useExisting: ErrorMonitor },
     {
       provide: HTTP_INTERCEPTORS,
       useClass: AuthInterceptor,

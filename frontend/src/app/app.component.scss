@@ -118,41 +118,36 @@
 
 .profile-menu {
   display: none;
-  position: relative;
-
-  summary {
-    display: grid;
-    place-items: center;
-    width: var(--touch-target);
-    height: var(--touch-target);
-    list-style: none;
-    cursor: pointer;
-    &::-webkit-details-marker { display: none; }
-  }
-
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
   span {
     display: grid;
     place-items: center;
-    width: 1.875rem;
-    height: 1.875rem;
-    font-weight: 800;
-    font-size: 0.6875rem;
+    width: 2rem;
+    height: 2rem;
+    margin: auto;
     border-radius: 50%;
+    font-weight: 800;
+    font-size: .75rem;
     background: var(--text-primary);
     color: var(--background);
   }
-
-  button {
-    position: absolute;
-    right: 0;
-    min-height: var(--touch-target);
-    width: 7rem;
-    background: var(--card-background);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow);
-    color: var(--text-primary);
-  }
+}
+.account-sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 36rem;
+  border: 1px solid var(--border-color);
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--card-background);
+  color: var(--text-primary);
+  padding: 0;
+  &::backdrop { background: rgb(0 0 0 / 55%); }
+  > div { padding: 1rem 1.25rem calc(1.25rem + var(--safe-bottom)); }
+  strong { overflow-wrap: anywhere; }
+  .btn { width: 100%; margin-top: 1rem; }
 }
 
 .account {
@@ -351,7 +346,8 @@
 }
 
 @media (max-width: 42rem) {
-  .navbar:has(.predictions-tab.active) {
+  .navbar:has(.bar-tabs) + main { padding-bottom: calc(4.5rem + var(--safe-bottom)); }
+  .navbar:has(.bar-tabs) {
     padding-inline: 1.125rem;
     background: radial-gradient(ellipse 100% 10rem at right bottom, var(--pitch-highlight), transparent 85%), var(--background);
     border: 0;

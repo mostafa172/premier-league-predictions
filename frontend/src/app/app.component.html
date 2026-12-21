@@ -23,11 +23,16 @@
             <i class="fa-solid" [class.fa-sun]="darkMode" [class.fa-moon]="!darkMode" aria-hidden="true"></i>
           </button>
           <ng-container *ngIf="isLoggedIn; else loggedOut">
-            <details class="profile-menu" #profile (keydown.escape)="profile.open = false"
-              (focusout)="!profile.contains($any($event.relatedTarget)) && (profile.open = false)">
-              <summary aria-label="Account menu"><span>{{ initials }}</span></summary>
-              <button type="button" (click)="logout()">Log out</button>
-            </details>
+            <button class="profile-menu" type="button" aria-label="Account" (click)="profile.showModal()"><span>{{ initials }}</span></button>
+            <dialog #profile class="account-sheet" aria-label="Account" (click)="profile.close()">
+              <div (click)="$event.stopPropagation()">
+                <div class="pitch-line">
+                  <strong>{{ currentUser?.username }}</strong>
+                  <button class="icon-btn" aria-label="Close account" (click)="profile.close()"><i class="fas fa-times"></i></button>
+                </div>
+                <button class="btn btn-danger" (click)="profile.close(); logout()"><i class="fas fa-right-from-bracket"></i> Log out</button>
+              </div>
+            </dialog>
             <span class="account" *ngIf="currentUser">
               <span class="account-icon" aria-hidden="true">
                 <i class="fa-solid fa-user"></i>

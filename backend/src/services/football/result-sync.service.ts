@@ -312,10 +312,30 @@ const scorePredictions = async (
   return scored;
 };
 
-/**
- * One request covers every candidate, however many matches kicked off at the
- * same time, because the provider returns a competition's matches by date.
- */
+// One request per competition and date window. A cup outage must not block PL scoring.
+async function fetchResults(provider: FootballProvider, fallback: string, candidates: Fixture[],
+  report: SyncReport, season?: string) {
+  const results = new Map<number, ProviderMatch>();
+  const competitions = new Set(candidates.map(f => f.competitionCode || fallback));
+  for (const competition of competitions) {
+    const times = candidates.filter(f => (f.competitionCode || fallback) === competition)
+      .map(f => f.matchDate.getTime());
+    try {
+      const matches = await provider.listMatches({
+        competition, season: competition === fallback ? season : undefined,
+        dateFrom: utcDay(new Date(Math.min(...times))),
+        dateTo: utcDay(new Date(Math.max(...times)), 1)
+      });
+      for (const match of matches) results.set(match.externalId, match);
+    } catch (error) {
+      if (competitions.size === 1) throw error;
+      warn(report, 'Results unavailable for ' + competition);
+    }
+  }
+  report.apiRequests = provider.requestCount;
+  return results;
+}
+
 const applyToCandidates = async (
   provider: FootballProvider,
   competition: string,
@@ -323,20 +343,7 @@ const applyToCandidates = async (
   report: SyncReport,
   options: ResultSyncOptions
 ): Promise<void> => {
-  const kickoffs = candidates.map((fixture) => fixture.matchDate.getTime());
-  const matches = await provider.listMatches({
-    competition,
-    season: options.season,
-    dateFrom: utcDay(new Date(Math.min(...kickoffs))),
-    // The provider treats dateTo as exclusive, so reach one day past the last.
-    dateTo: utcDay(new Date(Math.max(...kickoffs)), 1),
-  });
-  report.apiRequests = provider.requestCount;
-
-  const byExternalId = new Map(
-    matches.map((match) => [match.externalId, match])
-  );
-
+  const byExternalId = await fetchResults(provider, competition, candidates, report, options.season);
   for (const fixture of candidates) {
     const match = fixture.externalId
       ? byExternalId.get(fixture.externalId)
@@ -363,19 +370,7 @@ const verifyCandidates = async (
   report: SyncReport,
   options: ResultVerificationOptions
 ): Promise<void> => {
-  const kickoffs = candidates.map((fixture) => fixture.matchDate.getTime());
-  const matches = await provider.listMatches({
-    competition,
-    season: options.season,
-    dateFrom: utcDay(new Date(Math.min(...kickoffs))),
-    dateTo: utcDay(new Date(Math.max(...kickoffs)), 1),
-  });
-  report.apiRequests = provider.requestCount;
-
-  const byExternalId = new Map(
-    matches.map((match) => [match.externalId, match])
-  );
-
+  const byExternalId = await fetchResults(provider, competition, candidates, report, options.season);
   for (const fixture of candidates) {
     const match = fixture.externalId
       ? byExternalId.get(fixture.externalId)

@@ -25,7 +25,7 @@ export const connectDatabase = async (): Promise<void> => {
   }
 };
 
-pool.on('error', (error: any) => {
-  console.error('Unexpected error on idle client', error);
-  process.exit(-1);
+// pg discards the idle connection. Keep serving with the rest of the pool.
+pool.on('error', () => {
+  console.error(JSON.stringify({ action: 'system.idle_connection_lost', at: new Date() }));
 });

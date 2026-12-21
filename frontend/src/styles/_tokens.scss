@@ -1,6 +1,9 @@
 /* Matchday */
 :root {
   color-scheme: dark;
+  --rank-gold: #ffd24c;
+  --rank-silver: #c2cbd8;
+  --rank-bronze: #eea06b;
   --background: #101416;
   --pitch-highlight: #16483f;
   --background-subtle: #151b1d;
@@ -75,6 +78,9 @@
 /* Clean Sport */
 html[data-theme="light"] {
   color-scheme: light;
+  --rank-gold: #876300;
+  --rank-silver: #58697d;
+  --rank-bronze: #994817;
   --background: #f4f7f8;
   --pitch-highlight: #d3f3e7;
   --background-subtle: #edf2f4;

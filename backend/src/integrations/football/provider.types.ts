@@ -53,6 +53,7 @@ export interface MatchQuery {
 
 export interface FootballProvider {
   readonly name: string;
+  listCompetitions?(): Promise<Array<{code: string; name: string}>>;
   getCompetition(code: string, season?: string): Promise<ProviderCompetition>;
   listMatches(query: MatchQuery): Promise<ProviderMatch[]>;
   /**

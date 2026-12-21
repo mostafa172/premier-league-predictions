@@ -1,0 +1,70 @@
+<section class="app-page">
+  <a routerLink="/admin">← Admin</a>
+  <h1>{{ reviewing ? 'Review fixtures' : 'Import fixtures' }}</h1>
+  <p>{{ reviewing ? 'Predictions close at kickoff. Existing fixtures will stay unchanged.' :
+    'Search up to 31 days of matches. Dates and kickoff times are shown in your local time.' }}</p>
+
+  <form *ngIf="!reviewing" (ngSubmit)="search()" class="card">
+    <fieldset [disabled]="busy">
+      <label>Competition<select class="form-control" name="competition" [(ngModel)]="competition" (ngModelChange)="changeCompetition()">
+        <option *ngFor="let item of competitions" [value]="item.code">{{ item.name }}</option>
+      </select></label>
+      <label>Add to gameweek
+        <select *ngIf="competition === 'PL'" class="form-control" name="target" disabled>
+          <option>Automatic (Premier League)</option>
+        </select>
+        <select *ngIf="competition !== 'PL'" class="form-control" name="target" [(ngModel)]="target" (ngModelChange)="clearDatesResult()">
+          <option [ngValue]="0">Choose a gameweek</option>
+          <option *ngFor="let week of weeks" [ngValue]="week">Gameweek {{ week }}</option>
+        </select>
+      </label>
+      <label>From<input class="form-control" type="date" name="from" [(ngModel)]="from" (ngModelChange)="clearDatesResult()"></label>
+      <label>Through<input class="form-control" type="date" name="to" [(ngModel)]="to" (ngModelChange)="clearDatesResult()"></label>
+      <label>Home team<select class="form-control" name="home" [(ngModel)]="home" (ngModelChange)="selection.clear()">
+        <option [ngValue]="0">Any home team</option>
+        <option *ngFor="let team of filterTeams" [ngValue]="team.id" [disabled]="team.id === away">{{ team.name }}</option>
+      </select></label>
+      <label>Away team<select class="form-control" name="away" [(ngModel)]="away" (ngModelChange)="selection.clear()">
+        <option [ngValue]="0">Any away team</option>
+        <option *ngFor="let team of filterTeams" [ngValue]="team.id" [disabled]="team.id === home">{{ team.name }}</option>
+      </select></label>
+      <button class="btn btn-primary" type="submit">{{ busy ? 'Searching…' : 'Search fixtures' }}</button>
+    </fieldset>
+  </form>
+  <p *ngIf="competition !== 'PL' && target">Gameweek {{ target }} shares the same leaderboard and one 2× pick across competitions. New clubs will be added on import.</p>
+  <p *ngIf="error" role="alert">{{ error }}</p>
+  <p *ngIf="searched && !visible.length" role="status">No matches found. Try different dates or teams.</p>
+  <ng-container *ngIf="visible.length">
+    <div class="toolbar">
+      <strong>{{ visible.length }} {{ visible.length === 1 ? 'match' : 'matches' }}</strong>
+      <button *ngIf="!reviewing && available.length" type="button" class="btn btn-secondary" (click)="toggleAll()">
+        {{ selection.size === available.length ? 'Clear selection' : 'Select all available' }}
+      </button>
+    </div>
+    <article *ngFor="let match of visible" class="card" [class.selected]="selection.has(match.key)">
+      <label>
+        <input *ngIf="!reviewing" type="checkbox" [disabled]="match.state !== 'available'"
+          [checked]="selection.has(match.key)" (change)="toggle(match.key)">
+        <span class="clubs">
+          <span *ngFor="let club of [match.home, match.away]">
+            <img *ngIf="club.logo" [src]="club.logo" alt="" width="22" height="22" (error)="$any($event.target).hidden = true">
+            {{ club.name }}
+          </span>
+        </span>
+        <span class="date">{{ competitionName }} · GW {{ match.gameweek || '—' }}<br>{{ match.kickoff | date:'EEE d MMM, HH:mm' }}</span>
+      </label>
+      <div class="status">
+        <span [class.accent]="match.state === 'available' || match.state === 'created'">{{ labels[match.state] }}</span>
+        <a *ngIf="match.fixtureId" [routerLink]="['/admin/fixtures', match.fixtureId]">View fixture</a>
+      </div>
+    </article>
+    <div class="toolbar actions card" *ngIf="selection.size">
+      <button *ngIf="reviewing" class="btn btn-secondary" [disabled]="busy" (click)="reviewing = false; error = ''">Back</button>
+      <span *ngIf="!reviewing">{{ selection.size }} selected</span>
+      <button *ngIf="!reviewing" class="btn btn-primary" (click)="reviewing = true">Review selection</button>
+      <button *ngIf="reviewing" class="btn btn-primary" [disabled]="busy" (click)="confirm()">
+        {{ busy ? 'Importing…' : 'Import ' + selection.size + (selection.size === 1 ? ' fixture' : ' fixtures') }}
+      </button>
+    </div>
+  </ng-container>
+</section>

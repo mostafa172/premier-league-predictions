@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
@@ -35,9 +35,12 @@ export class AuditLogsComponent implements OnInit {
   get filterCount() { return Object.keys(this.applied).length; }
   error = '';
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private route: ActivatedRoute) {}
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    this.filters.requestId = this.route.snapshot.queryParamMap.get('requestId') ?? '';
+    this.load();
+  }
 
   emptyFilters() {
     return { action: '', actor: '', requestId: '', outcome: '', since: '', until: '' };
