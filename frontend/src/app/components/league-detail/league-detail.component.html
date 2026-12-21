@@ -2,10 +2,7 @@
   <p *ngIf="error" role="alert">{{ error }}</p>
   <p *ngIf="loading" role="status">Loading league…</p>
   <header class="pitch">
-    <div class="pitch-line">
-      <button class="back" (click)="goBack()">← Leagues</button>
-      <button class="btn" (click)="refreshData()" aria-label="Refresh league" [disabled]="loading"><i class="fas fa-rotate"></i></button>
-    </div>
+    <button class="back" (click)="goBack()">← Leagues</button>
     <ng-container *ngIf="leagueDetails && !loading">
       <h1>{{ leagueDetails.league.name }}</h1>
       <p *ngIf="leagueDetails.league.description">{{ leagueDetails.league.description }}</p>

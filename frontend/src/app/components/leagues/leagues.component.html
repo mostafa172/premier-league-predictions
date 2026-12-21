@@ -1,11 +1,6 @@
 <div class="match-page">
   <header class="pitch">
-    <div class="pitch-line">
-      <h1>Leagues</h1>
-      <button class="btn" (click)="refreshData()" [disabled]="loading" aria-label="Refresh leagues">
-        <i class="fas fa-rotate" [class.fa-spin]="loading"></i>
-      </button>
-    </div>
+    <h1>Leagues</h1>
     <div class="header-actions">
       <button class="btn" (click)="openCreateModal()"><i class="fas fa-plus"></i> Create league</button>
       <button class="btn" (click)="openJoinModal()"><i class="fas fa-arrow-right-to-bracket"></i> Join league</button>

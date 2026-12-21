@@ -89,10 +89,6 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     return user?.rank || 0;
   }
 
-  refreshLeaderboard(): void {
-    this.loadLeaderboard();
-  }
-
   trackByUserId(index: number, entry: LeaderboardEntry): number {
     return entry.userId;
   }

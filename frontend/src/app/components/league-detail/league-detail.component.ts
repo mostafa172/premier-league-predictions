@@ -158,10 +158,6 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
     this.router.navigate(["/leagues"]);
   }
 
-  refreshData(): void {
-    this.loadLeagueDetails();
-  }
-
   get isCreator(): boolean {
     // Check both the backend response and direct comparison
     if (this.leagueDetails?.league.isCreator !== undefined) {

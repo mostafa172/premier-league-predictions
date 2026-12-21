@@ -160,10 +160,6 @@ export class LeaguesComponent implements OnInit, OnDestroy {
     this.subscriptions.push(sub);
   }
 
-  refreshData(): void {
-    this.loadData();
-  }
-
   closeSuccessModal(): void {
     this.showSuccessModal = false;
     this.createdLeagueCode = "";

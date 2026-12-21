@@ -1,8 +1,6 @@
 <div class="match-page">
   <header class="pitch">
-    <div class="pitch-line"><h1>Standings</h1>
-      <button class="btn" (click)="refreshLeaderboard()" [disabled]="loading" aria-label="Refresh standings"><i class="fas fa-rotate"></i></button>
-    </div>
+    <h1>Standings</h1>
     <div class="pitch-line pitch-sub">
       <strong class="week-points" *ngIf="currentUserRank">Your rank #{{ currentUserRank }}</strong>
       <span>Global leaderboard</span>
