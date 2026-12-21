@@ -15,7 +15,14 @@ fieldset {
   min-width: 0;
 }
 label { font-weight: 600; min-width: 0; }
-.form-control { width: 100%; min-width: 0; margin-top: .4rem; }
+.form-control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--touch-target);
+  margin-top: .4rem;
+}
 .toolbar, article, article label, .clubs span {
   display: flex;
   align-items: center;
@@ -40,9 +47,15 @@ img { object-fit: contain; }
   padding: .75rem 1rem;
   box-shadow: var(--shadow);
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   fieldset { grid-template-columns: repeat(2,minmax(0,1fr)); padding: .85rem; gap: .75rem; }
-  fieldset label:first-child, fieldset button { grid-column: 1 / -1; }
+  fieldset label:nth-of-type(-n+2), fieldset button { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  fieldset { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .form-control { margin-top: .2rem; }
+}
+@media (max-width: 760px) {
   article { padding: .9rem; display: block; }
   article label { display: grid; grid-template-columns: auto 1fr; gap: .65rem; }
   .clubs, .date { grid-column: 2; }
