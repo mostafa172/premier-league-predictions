@@ -1,3 +1,4 @@
+import { getStandings } from '../services/standings';
 import { Request, Response } from "express";
 import { AuthenticatedRequest } from "../middleware/auth.middleware";
 import { Prediction } from "../models/Prediction";
@@ -536,38 +537,9 @@ export class PredictionsController {
     try {
       const userId = req.user?.id;
       
-      // Get all users with their points for ranking
-      const [allResults] = await sequelize.query(`
-        SELECT 
-          u.id,
-          u.username,
-          COALESCE(SUM(p.points), 0) as "totalPoints"
-        FROM users u
-        LEFT JOIN predictions p ON u.id = p.user_id
-        GROUP BY u.id, u.username
-        HAVING COALESCE(SUM(p.points), 0) > 0
-        ORDER BY "totalPoints" DESC, u.username ASC
-      `);
-
-      const allUsers = (allResults as any[]).map((user: any, index: number) => ({
-        userId: user.id,
-        username: user.username,
-        totalPoints: parseInt(user.totalPoints || 0, 10),
-        rank: index + 1,
-      }));
-
-      // Get top 10 users
-      const top10 = allUsers.slice(0, 10);
-      
-      // Find current user's position
-      const currentUser = allUsers.find(user => user.userId === userId);
-      
-      // If current user exists and is not in top 10, add them to the results
-      if (currentUser && currentUser.rank > 10) {
-        top10.push(currentUser);
-      }
-
-      return res.status(200).json({ success: true, data: top10 });
+      if (!userId) return res.status(401).json({ success: false, message: "Unauthorized" });
+      const { overall, gameweeks } = await getStandings({ viewerId: userId });
+      return res.status(200).json({ success: true, data: overall, gameweeks });
     } catch (error) {
       console.error("Error getting leaderboard:", error);
       return res

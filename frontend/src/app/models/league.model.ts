@@ -1,3 +1,4 @@
+import { GameweekBoard, Standing } from './standings.model';
 /* filepath: frontend/src/app/models/league.model.ts */
 
 export interface League {
@@ -18,17 +19,15 @@ export interface League {
   };
 }
 
-export interface LeagueMember {
+export interface LeagueMember extends Standing {
   id: number;
-  username: string;
   joinedAt: Date;
-  totalPoints: number;
-  isCreator: boolean;
 }
 
 export interface LeagueDetails {
   league: League;
   members: LeagueMember[];
+  gameweeks: GameweekBoard[];
 }
 
 export interface CreateLeagueRequest {

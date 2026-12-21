@@ -3,7 +3,6 @@ h2 { font-size:.9rem; color:var(--text-secondary); }
 .back,.manage,.close-btn { min-height:44px; border:0; background:none; color:var(--primary-color); }
 .manage { display:block; margin:1.2rem auto; color:var(--error-color); }
 .close-btn { min-width:44px; color:var(--text-secondary); }
-.player .fa-crown { color:var(--warning-color); }
 .warning-message {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

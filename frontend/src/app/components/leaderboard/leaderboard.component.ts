@@ -1,125 +1,73 @@
-/* filepath: frontend/src/app/components/leaderboard/leaderboard.component.ts */
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PredictionService } from '../../services/prediction.service';
 import { AuthService } from '../../services/auth.service';
 import { FixtureService } from '../../services/fixture.service';
-import { Subscription } from 'rxjs';
-import { User } from '../../models/user.model';
-
-// Define the LeaderboardEntry interface
-interface LeaderboardEntry {
-  userId: number;
-  username: string;
-  totalPoints: number;
-  rank: number;
-}
+import { LeagueDetails } from '../../models/league.model';
+import { GameweekBoard, Standing } from '../../models/standings.model';
 
 @Component({
   selector: 'app-leaderboard',
   templateUrl: './leaderboard.component.html',
   styleUrls: ['./leaderboard.component.scss']
 })
-export class LeaderboardComponent implements OnInit, OnDestroy {
-  leaderboard: LeaderboardEntry[] = [];
+export class LeaderboardComponent implements OnInit {
+  @Input() league?: LeagueDetails;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly predictions = inject(PredictionService);
+  private readonly fixtures = inject(FixtureService);
+  readonly viewerId = inject(AuthService).getCurrentUser()?.id;
+  overall: Standing[] = [];
+  weeks: GameweekBoard[] = [];
+  selectedWeek?: GameweekBoard;
+  weekly = false;
   loading = false;
   error = '';
-  currentUsername = '';
-  currentUserRank = 0;
-  private subscription?: Subscription;
-  
-  // User predictions modal properties
-  showUserPredictionsModal = false;
-  selectedUser: Pick<User, "id" | "username"> | null = null;
-  currentGameweek = 1;
-
-  constructor(
-    private predictionService: PredictionService,
-    private authService: AuthService,
-    private fixtureService: FixtureService
-  ) {}
+  selectedUser: { id: number; username: string } | null = null;
+  private closestWeek?: number;
+  modalWeek = 1;
 
   ngOnInit(): void {
-    // Get current user info
-    this.subscription = this.authService.currentUser$.subscribe(user => {
-      this.currentUsername = user?.username || '';
+    this.fixtures.getClosestGameweek().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => this.closestWeek = Number(response.data?.gameweek) || undefined,
+      error: () => { /* Fall back to the most recent scored week. */ }
     });
-    
-    this.loadLeaderboard();
-
-  }
-
-  ngOnDestroy(): void {
-    if (this.subscription) {
-      this.subscription.unsubscribe();
+    if (this.league) {
+      this.setBoards(this.league.members, this.league.gameweeks);
+      return;
     }
-  }
-
-  loadLeaderboard(): void {
     this.loading = true;
-    this.error = '';
-
-    this.predictionService.getLeaderboard().subscribe({
-      next: (response: any) => {
+    this.predictions.getLeaderboard().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
         this.loading = false;
-        if (response.success) {
-          this.leaderboard = response.data.map((entry: any, index: number) => ({
-            userId: entry.userId,
-            username: entry.username,
-            totalPoints: entry.totalPoints || 0,
-            rank: entry.rank
-          }));
-          
-          // Find current user's rank
-          const currentUser = this.leaderboard.find(
-            entry => entry.username === this.currentUsername
-          );
-          this.currentUserRank = currentUser?.rank || 0;
-        }
+        if (response.success) this.setBoards(response.data, response.gameweeks);
+        else this.error = 'Couldn’t load standings.';
       },
-      error: (error: any) => {
+      error: () => {
         this.loading = false;
-        this.error = 'Error loading leaderboard';
-        console.error('Error loading leaderboard:', error);
+        this.error = 'Couldn’t load standings.';
       }
     });
   }
 
-  getUserPosition(username: string): number {
-    const user = this.leaderboard.find(entry => entry.username === username);
-    return user?.rank || 0;
+  private setBoards(overall: Standing[], weeks: GameweekBoard[] = []) {
+    this.overall = overall;
+    this.weeks = weeks;
+    this.selectedWeek = weeks[0];
   }
 
-  trackByUserId(index: number, entry: LeaderboardEntry): number {
-    return entry.userId;
+  get rows(): Standing[] {
+    return this.weekly ? this.selectedWeek?.rows ?? [] : this.overall;
   }
 
-  onUserClick(entry: LeaderboardEntry): void {
-    // Don't open modal for current user
-    if (entry.username === this.currentUsername) {
-      return;
-    }
-
-    this.selectedUser = { id: entry.userId, username: entry.username };
-    
-    if (this.selectedUser) {
-      // Get the closest gameweek before opening the modal
-      this.fixtureService.getClosestGameweek().subscribe({
-        next: (response) => {
-          if (response?.success && response.data?.gameweek) {
-            this.currentGameweek = Number(response.data.gameweek);
-          }
-          this.showUserPredictionsModal = true;
-        },
-        error: () => {
-          // If getting closest gameweek fails, still open modal with current gameweek
-          this.showUserPredictionsModal = true;
-        }
-      });
-    }
+  get mine() {
+    return this.rows.find(row => row.userId === this.viewerId);
   }
 
-  closeUserPredictionsModal(): void {
-    this.showUserPredictionsModal = false;
-    this.selectedUser = null;
+  openPlayer(row: Standing) {
+    if (row.userId === this.viewerId) return;
+    this.modalWeek = (this.weekly ? this.selectedWeek?.gameweek : this.closestWeek)
+      ?? this.weeks[0]?.gameweek ?? 1;
+    this.selectedUser = { id: row.userId, username: row.username };
   }
 }

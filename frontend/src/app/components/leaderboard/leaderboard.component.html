@@ -1,33 +1,49 @@
-<div class="match-page">
-  <header class="pitch">
+<div [class.match-page]="!league">
+  <header class="pitch" *ngIf="!league">
     <h1>Standings</h1>
     <div class="pitch-line pitch-sub">
-      <strong class="week-points" *ngIf="currentUserRank">Your rank #{{ currentUserRank }}</strong>
+      <strong class="week-points" *ngIf="mine as me">Your rank #{{ me.rank }}</strong>
       <span>Global leaderboard</span>
     </div>
   </header>
   <p role="alert" *ngIf="error">{{ error }}</p>
   <p role="status" *ngIf="loading">Loading standings…</p>
-  <p *ngIf="!loading && !error && !leaderboard.length">No standings yet.</p>
-  <ng-container *ngIf="!loading && leaderboard.length">
-    <p class="match-meta">Choose a player to see their predictions.</p>
+  <ng-container *ngIf="!loading && !error">
+    <div class="scope" role="group" aria-label="Standings period">
+      <button type="button" [attr.aria-pressed]="!weekly" (click)="weekly = false">Overall</button>
+      <button type="button" [attr.aria-pressed]="weekly" (click)="weekly = true">Gameweek</button>
+    </div>
+    <div class="pitch-line summary" *ngIf="weekly && selectedWeek">
+      <div class="week-picker">Gameweek {{ selectedWeek.gameweek }} <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        <select aria-label="Leaderboard gameweek" [(ngModel)]="selectedWeek">
+          <option *ngFor="let week of weeks" [ngValue]="week">Gameweek {{ week.gameweek }}</option>
+        </select>
+      </div>
+      <strong *ngIf="mine as me">You · {{ me.totalPoints }} pts</strong>
+    </div>
+    <p class="match-meta" *ngIf="!weekly && weeks.length > 1">Rank changes since the start of Gameweek {{ weeks[0].gameweek }}</p>
+    <p role="status" *ngIf="!rows.length">{{ weekly ? 'No gameweek points yet.' : 'No standings yet.' }}</p>
     <div>
-      <button class="rank-row" *ngFor="let entry of leaderboard; trackBy: trackByUserId"
-        [disabled]="entry.username === currentUsername" [class.mine]="entry.username === currentUsername" (click)="onUserClick(entry)">
-        <span class="rank" [attr.data-place]="entry.rank">{{ entry.rank }}</span>
-        <strong class="player">{{ entry.username }}<small *ngIf="entry.username === currentUsername">You</small></strong>
-        <strong>{{ entry.totalPoints || 0 }} <small>pts</small></strong>
-        <i *ngIf="entry.username !== currentUsername" class="fas fa-chevron-right"></i>
+      <button class="rank-row" *ngFor="let row of rows" [class.mine]="row.userId === viewerId"
+        [disabled]="row.userId === viewerId" (click)="openPlayer(row)">
+        <span class="rank" [attr.data-place]="row.rank">{{ row.rank }}</span>
+        <strong class="player">{{ row.username }}
+          <i *ngIf="row.isCreator" class="fas fa-crown" aria-label="Creator"></i>
+          <small *ngIf="row.userId === viewerId">You</small>
+        </strong>
+        <span class="points">
+          <span class="movement" *ngIf="!weekly && row.movement as change" [class.down]="change < 0">
+            <i aria-hidden="true" class="fas" [ngClass]="change > 0 ? 'fa-arrow-up' : 'fa-arrow-down'"></i>
+            <span class="visually-hidden">{{ change > 0 ? 'Up' : 'Down' }}</span>
+            {{ change > 0 ? change : -change }}
+          </span>
+          <strong>{{ row.totalPoints }} <small>pts</small></strong>
+        </span>
+        <i *ngIf="row.userId !== viewerId" class="fas fa-chevron-right"></i>
       </button>
     </div>
   </ng-container>
-  <!-- User Predictions Modal -->
-  <app-user-predictions-modal 
-    [isOpen]="showUserPredictionsModal"
-    [currentGameweek]="currentGameweek"
-    [selectedUser]="selectedUser"
-    (isOpenChange)="showUserPredictionsModal = $event"
-    (closed)="closeUserPredictionsModal()"
-    (close)="closeUserPredictionsModal()">
+  <app-user-predictions-modal [isOpen]="!!selectedUser" [currentGameweek]="modalWeek"
+    [selectedUser]="selectedUser" (closed)="selectedUser = null">
   </app-user-predictions-modal>
 </div>

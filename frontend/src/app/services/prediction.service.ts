@@ -1,3 +1,4 @@
+import { StandingsResponse } from '../models/standings.model';
 /* filepath: frontend/src/app/services/prediction.service.ts */
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -119,8 +120,8 @@ export class PredictionService {
   }
 
   // Get leaderboard
-  getLeaderboard(): Observable<any> {
-    return this.http.get<any>(
+  getLeaderboard(): Observable<StandingsResponse> {
+    return this.http.get<StandingsResponse>(
       `${this.API_URL}/predictions/leaderboard`,
       { headers: this.getHeaders() }
     );

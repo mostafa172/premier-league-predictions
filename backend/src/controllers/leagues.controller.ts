@@ -1,3 +1,4 @@
+import { getStandings } from '../services/standings';
 import { Request, Response } from 'express';
 import { League, LeagueMembership, User, sequelize } from '../models';
 import { QueryTypes } from 'sequelize';
@@ -271,26 +272,7 @@ export class LeaguesController {
         return res.status(404).json({ success: false, message: 'League not found' });
       }
 
-      // Get league members with their total points
-      const members = await sequelize.query(`
-        SELECT 
-          u.id,
-          u.username,
-          lm.joined_at as "joinedAt",
-          COALESCE(SUM(p.points), 0) as "totalPoints",
-          CASE WHEN l.created_by = u.id THEN 1 ELSE 0 END as "isCreator"
-        FROM league_memberships lm
-        INNER JOIN users u ON lm.user_id = u.id
-        INNER JOIN leagues l ON lm.league_id = l.id
-        LEFT JOIN predictions p ON u.id = p.user_id
-        LEFT JOIN fixtures f ON p.fixture_id = f.id
-        WHERE lm.league_id = :leagueId
-        GROUP BY u.id, u.username, lm.joined_at, l.created_by
-        ORDER BY "totalPoints" DESC, u.username ASC
-      `, {
-        replacements: { leagueId: parseInt(leagueId) },
-        type: QueryTypes.SELECT
-      });
+      const { overall: members, gameweeks } = await getStandings({ leagueId: Number(leagueId) });
 
       // Add isCreator property to league object
       const leagueData = {
@@ -302,7 +284,8 @@ export class LeaguesController {
         success: true,
         data: {
           league: leagueData,
-          members
+          members,
+          gameweeks
         }
       });
     } catch (error) {

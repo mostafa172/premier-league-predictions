@@ -2,9 +2,7 @@ import { Component, OnInit, OnDestroy } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { Subscription } from "rxjs";
 import { LeagueService } from "../../services/league.service";
-import { LeagueDetails, LeagueMember } from "../../models/league.model";
-import { FixtureService } from "../../services/fixture.service";
-import { User } from "../../models/user.model";
+import { LeagueDetails } from "../../models/league.model";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
 
@@ -21,11 +19,6 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
   showLeaveModal = false;
   showDeleteModal = false;
 
-  // User predictions modal properties
-  showUserPredictionsModal = false;
-  selectedUser: User | null = null;
-  allUsers: User[] = [];
-  currentGameweek: number = 1;
   currentUserId: number | null = null;
 
   private subscriptions: Subscription[] = [];
@@ -35,7 +28,6 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     readonly leagueService: LeagueService,
-    private fixtureService: FixtureService,
     private authService: AuthService
   ) {}
 
@@ -48,8 +40,6 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
       this.leagueId = parseInt(params["id"]);
       if (this.leagueId) {
         this.loadLeagueDetails();
-        this.loadAllUsers();
-        this.loadCurrentGameweek();
       }
     });
   }
@@ -68,7 +58,6 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
       next: (response) => {
         if (response.success) {
           this.leagueDetails = response.data;
-          this.loadAllUsers(); // Load users after league details are loaded
         } else {
           this.error = response.message || "Failed to load league details";
         }
@@ -170,87 +159,5 @@ export class LeagueDetailComponent implements OnInit, OnDestroy {
     }
 
     return false;
-  }
-
-  get sortedMembers(): LeagueMember[] {
-    if (!this.leagueDetails?.members) return [];
-
-    return [...this.leagueDetails.members].sort((a, b) => {
-      // Then by points (descending)
-      if (b.totalPoints !== a.totalPoints) {
-        return b.totalPoints - a.totalPoints;
-      }
-
-      // Finally by username (ascending)
-      return a.username.localeCompare(b.username);
-    });
-  }
-
-  loadAllUsers(): void {
-    // Convert league members to User objects for the modal
-    if (this.leagueDetails?.members) {
-      this.allUsers = this.leagueDetails.members.map((member) => ({
-        id: member.id,
-        username: member.username,
-        email: "", // Not needed for the modal
-        totalPoints: member.totalPoints,
-        createdAt: member.joinedAt,
-        isAdmin: false, // Not needed for the modal
-      }));
-    }
-  }
-
-  loadCurrentGameweek(): void {
-    const sub = this.fixtureService.getClosestGameweek().subscribe({
-      next: (gameweek) => {
-        this.currentGameweek = gameweek;
-      },
-      error: (error) => {
-        console.error("Error loading current gameweek:", error);
-        this.currentGameweek = 1; // fallback
-      },
-    });
-    this.subscriptions.push(sub);
-  }
-
-  onUserClick(member: LeagueMember): void {
-    // Don't allow clicking on current user
-    if (member.id === this.currentUserId) {
-      return;
-    }
-
-    // Find the user in allUsers array
-    this.selectedUser =
-      this.allUsers.find((user) => user.id === member.id) || null;
-
-    if (this.selectedUser) {
-      // Get the closest gameweek before opening the modal (like leaderboard component)
-      this.fixtureService.getClosestGameweek().subscribe({
-        next: (response) => {
-          if (response?.success && response.data?.gameweek) {
-            this.currentGameweek = Number(response.data.gameweek);
-          }
-          // Small delay to ensure the modal processes the input changes
-          setTimeout(() => {
-            this.showUserPredictionsModal = true;
-          }, 50);
-        },
-        error: () => {
-          // If getting closest gameweek fails, still open modal with current gameweek
-          setTimeout(() => {
-            this.showUserPredictionsModal = true;
-          }, 50);
-        },
-      });
-    }
-  }
-
-  closeUserPredictionsModal(): void {
-    this.showUserPredictionsModal = false;
-    this.selectedUser = null;
-  }
-
-  isCurrentUser(member: LeagueMember): boolean {
-    return member.id === this.currentUserId;
   }
 }

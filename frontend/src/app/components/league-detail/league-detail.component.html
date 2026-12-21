@@ -16,19 +16,7 @@
   </header>
   <ng-container *ngIf="leagueDetails && !loading">
     <h2>Standings · {{ leagueDetails.members.length }} {{ leagueDetails.members.length === 1 ? 'member' : 'members' }}</h2>
-    <p *ngIf="!sortedMembers.length">No members yet.</p>
-    <div>
-      <button *ngFor="let member of sortedMembers; index as i" class="rank-row" [class.mine]="isCurrentUser(member)"
-        [disabled]="isCurrentUser(member)" (click)="onUserClick(member)">
-        <span class="rank" [attr.data-place]="i + 1">{{ i + 1 }}</span>
-        <strong class="player">{{ member.username }}
-          <i *ngIf="member.isCreator" class="fas fa-crown" aria-label="Creator"></i>
-          <small *ngIf="isCurrentUser(member)">You</small>
-        </strong>
-        <strong>{{ member.totalPoints || 0 }} <small>pts</small></strong>
-        <i *ngIf="!isCurrentUser(member)" class="fas fa-chevron-right"></i>
-      </button>
-    </div>
+    <app-leaderboard [league]="leagueDetails"></app-leaderboard>
     <button class="manage" *ngIf="!isCreator" (click)="openLeaveModal()">Leave league</button>
     <button class="manage" *ngIf="isCreator" (click)="openDeleteModal()">Delete league</button>
   </ng-container>
@@ -114,14 +102,3 @@
     </div>
   </div>
 </div>
-
-<!-- User Predictions Modal -->
-<app-user-predictions-modal
-  [isOpen]="showUserPredictionsModal"
-  [currentGameweek]="currentGameweek"
-  [selectedUser]="selectedUser"
-  (isOpenChange)="showUserPredictionsModal = $event"
-  (closed)="closeUserPredictionsModal()"
-  (close)="closeUserPredictionsModal()"
->
-</app-user-predictions-modal>
