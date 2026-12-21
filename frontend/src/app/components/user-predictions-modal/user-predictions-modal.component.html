@@ -1,7 +1,7 @@
 <div *ngIf="isOpen" class="modal-overlay" (click)="closeModal()" role="dialog" aria-modal="true" aria-labelledby="picks-title">
   <section class="modal-content" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h2 id="picks-title">{{ selectedUser?.username }}’s predictions</h2>
+      <h2 id="picks-title">{{ comparing ? 'Player comparison' : selectedUser?.username + '’s predictions' }}</h2>
       <button class="btn btn-secondary" (click)="closeModal()" aria-label="Close predictions"><i class="fas fa-times"></i></button>
     </div>
     <div class="modal-body">
@@ -11,25 +11,59 @@
           <option *ngFor="let gw of gameweeks" [ngValue]="gw">Gameweek {{ gw }}</option>
         </select>
       </div>
-        <strong class="week-points" *ngIf="userPredictionData">{{ userPredictionData.totalPoints }} pts</strong>
+        <strong class="week-points" *ngIf="userPredictionData && !comparing">{{ userPredictionData.totalPoints }} pts</strong>
       </div>
       <p *ngIf="loading" role="status">Loading predictions…</p>
       <p *ngIf="error" role="alert">{{ error }} <button class="btn btn-secondary" (click)="retryLoad()">Retry</button></p>
       <p *ngIf="userPredictionData && !userPredictionData.fixtures.length">No fixtures for this gameweek.</p>
-      <article class="match-slip card" *ngFor="let fixture of userPredictionData?.fixtures" [class.double]="getPredictionForFixture(fixture.id)?.isDouble">
-        <div class="pitch-line match-meta"><time>{{ fixture.matchDate | date:'d MMM, HH:mm' }}<ng-container *ngIf="fixture.competitionCode && fixture.competitionCode !== 'PL'"> · {{ fixture.competitionCode }}</ng-container></time><span>{{ fixture.status | titlecase }}</span></div>
-        <div class="scoreline">
-          <span><img [src]="fixture.homeTeam?.logoUrl" alt="">{{ fixture.homeTeam?.name }}</span>
-          <strong>{{ fixture.status === 'finished' ? fixture.homeScore + ' – ' + fixture.awayScore : 'vs' }}</strong>
-          <span><img [src]="fixture.awayTeam?.logoUrl" alt="">{{ fixture.awayTeam?.name }}</span>
-        </div>
-        <div class="pitch-line match-meta" *ngIf="getPredictionForFixture(fixture.id) as pick; else noPick">
-          <span>Prediction <strong>{{ pick.predictedHomeScore }} – {{ pick.predictedAwayScore }}</strong></span>
-          <strong *ngIf="pick.isDouble"><i class="fas fa-bolt"></i> 2×</strong>
-          <b *ngIf="fixture.status === 'finished'">{{ getPredictionPoints(fixture) }} pts</b>
-        </div>
-        <ng-template #noPick><span class="match-meta">{{ isMissedPrediction(fixture) ? 'No pick' : 'No prediction' }}</span></ng-template>
-      </article>
+      @if (userPredictionData; as data) {
+        @if (data.viewerPredictions && data.fixtures.length) {
+          <button class="btn btn-secondary compare" [attr.aria-pressed]="comparing" (click)="comparing = !comparing">
+            <i class="fas fa-code-compare" aria-hidden="true"></i>
+            {{ comparing ? 'Back to predictions' : 'Compare with me' }}
+          </button>
+        }
+        @if (comparing) {
+          <div class="totals">
+            <div><span>You</span><strong>{{ data.viewerPoints }} pts</strong></div>
+            <div><span>{{ selectedUser?.username }}</span><strong>{{ data.totalPoints }} pts</strong></div>
+          </div>
+        }
+        @for (fixture of data.fixtures; track fixture.id) {
+          <article class="match-slip card" [class.double]="!comparing && revealed(fixture) && rivalPick(fixture.id)?.isDouble">
+            <div class="pitch-line match-meta">
+              <time>{{ fixture.matchDate | date:'d MMM, HH:mm' }}<ng-container *ngIf="fixture.competitionCode && fixture.competitionCode !== 'PL'"> · {{ fixture.competitionCode }}</ng-container></time>
+              <span>{{ fixture.status | titlecase }}</span>
+            </div>
+            <div class="scoreline">
+              <span><img [src]="fixture.homeTeam.logoUrl" alt="">{{ fixture.homeTeam.name }}</span>
+              <strong>{{ fixture.status === 'finished' ? fixture.homeScore + ' – ' + fixture.awayScore : 'vs' }}</strong>
+              <span><img [src]="fixture.awayTeam.logoUrl" alt="">{{ fixture.awayTeam.name }}</span>
+            </div>
+            <div [class.pair]="comparing">
+              @if (comparing) {
+                <ng-container *ngTemplateOutlet="score; context: { pick: myPick(fixture.id), label: 'You', finished: fixture.status === 'finished' }"></ng-container>
+              }
+              <ng-container *ngTemplateOutlet="score; context: { pick: rivalPick(fixture.id), label: comparing ? selectedUser?.username : 'Prediction', hidden: !revealed(fixture), finished: fixture.status === 'finished' }"></ng-container>
+            </div>
+          </article>
+        }
+      }
     </div>
   </section>
 </div>
+<ng-template #score let-pick="pick" let-label="label" let-hidden="hidden" let-finished="finished">
+  <div class="pick match-meta">
+    <span>{{ label }}</span>
+    @if (hidden) {
+      <span><i class="fas fa-lock" aria-hidden="true"></i> Hidden until kickoff</span>
+    } @else if (pick) {
+      <strong>{{ pick.predictedHomeScore }} – {{ pick.predictedAwayScore }}
+        <span class="bonus" *ngIf="pick.isDouble"><i class="fas fa-bolt" aria-hidden="true"></i> 2×</span>
+      </strong>
+      <b *ngIf="finished">{{ pick.points }} pts</b>
+    } @else {
+      <span>No pick</span>
+    }
+  </div>
+</ng-template>

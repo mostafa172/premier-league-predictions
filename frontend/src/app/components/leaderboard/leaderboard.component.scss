@@ -27,6 +27,7 @@
 .points, .movement { display: inline-flex; align-items: center; gap: .75rem; white-space: nowrap; }
 .movement { gap: .18rem; font-size: .8rem; font-weight: 750; }
 .movement.down { color: var(--error-color); }
+.unchanged { color: var(--text-muted); }
 .rank-row .movement i { color: inherit; font-size: .7rem; }
 .rank-row .player .fa-crown { color: var(--warning-color); }
 @media (max-width: 24rem) {

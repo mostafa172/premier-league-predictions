@@ -1,4 +1,4 @@
-<div class="match-page">
+<div class="match-page" [class.score-keypad]="keypadOpen" [style.--keypad-top.px]="keypadTop">
   <header class="pitch">
     <div class="pitch-line">
       <h1 class="week-picker">Gameweek {{ gameweek }} <i class="fas fa-chevron-down" aria-hidden="true"></i>
@@ -30,7 +30,7 @@
   <div *ngIf="loadError" role="alert" class="alert alert-danger">{{ loadError }}</div>
   <p *ngIf="loading" role="status">Loading predictions…</p>
   <p *ngIf="!loading && !loadError && !fixtures.length">No fixtures for Gameweek {{ gameweek }}.</p>
-  <form *ngIf="!loading && fixtures.length" [formGroup]="predictionsForm" (ngSubmit)="saveAllPredictions()">
+  <form *ngIf="!loading && fixtures.length" autocomplete="off" [formGroup]="predictionsForm" (ngSubmit)="saveAllPredictions()">
     <p *ngIf="doubleLocked" class="lock-note" role="status"><i class="fas fa-lock" aria-hidden="true"></i> Your 2× pick is locked for this gameweek.</p>
     <div formArrayName="predictions">
       <ng-container *ngFor="let fixture of fixtures; index as i; trackBy: trackByFixtureId">
@@ -92,7 +92,7 @@
         </fieldset>
       </ng-container>
     </div>
-    <div class="save-bar" *ngIf="changeCount || saving">
+    <div class="save-bar" *ngIf="changeCount || saving" [style.--keypad-inset.px]="keypadInset">
       <button type="submit" class="btn btn-primary" [disabled]="saving">
         {{ saving ? 'Saving…' : 'Save ' + changeCount + (changeCount === 1 ? ' change' : ' changes') }}
       </button>

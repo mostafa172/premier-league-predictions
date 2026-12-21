@@ -1,18 +1,29 @@
 import { Component, Input, OnInit, OnDestroy, Output, EventEmitter, OnChanges, SimpleChanges, HostListener } from '@angular/core';
 import { PredictionService } from '../../services/prediction.service';
 import { Subscription } from 'rxjs';
-import { AuthService } from '../../services/auth.service';
+import { Fixture } from '../../models/fixture.model';
 
 interface User {
   id: number;
   username: string;
 }
 
+interface PickScore {
+  fixtureId: number;
+  predictedHomeScore: number;
+  predictedAwayScore: number;
+  points: number;
+  isDouble: boolean;
+}
+
 interface UserPredictionData {
   user: User;
   gameweek: number;
-  fixtures: any[];
-  predictions: any[];
+  fixtures: (Fixture & { competitionCode?: string })[];
+  predictions: PickScore[];
+  viewerPredictions: PickScore[];
+  viewerPoints: number;
+  revealedFixtureIds: number[];
   totalPoints: number;
 }
 
@@ -37,15 +48,13 @@ export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChang
   loading = false;
   error = '';
   private request?: Subscription;
-  private currentUserId: number | null = null;
+  comparing = false;
 
-  constructor(private predictionService: PredictionService, private authService: AuthService) {}
+  constructor(private predictionService: PredictionService) {}
 
   ngOnInit(): void {
     this.selectedGameweek = this.currentGameweek;
-    const me = this.authService.getCurrentUser();
-    this.currentUserId = me?.id ?? null;
-    
+
   }
 
   ngOnDestroy(): void {
@@ -55,6 +64,7 @@ export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChang
   ngOnChanges(changes: SimpleChanges): void {
     if (!this.isOpen || !this.selectedUser) {
       this.request?.unsubscribe();
+      this.comparing = false;
       return;
     }
     if (changes['isOpen'] || changes['currentGameweek'] || changes['selectedUser']) {
@@ -103,32 +113,17 @@ export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChang
 
   }
 
-  getPredictionForFixture(fixtureId: number): any {
-    if (!this.userPredictionData) return null;
-    return this.userPredictionData.predictions.find(p => p.fixtureId === fixtureId);
+  rivalPick(id: number) {
+    return this.userPredictionData?.predictions.find(p => p.fixtureId === id);
   }
 
-  hasSubmittedPrediction(fixtureId: number): boolean {
-    const prediction = this.getPredictionForFixture(fixtureId);
-    return (
-      !!prediction &&
-      prediction.predictedHomeScore !== null &&
-      prediction.predictedHomeScore !== undefined &&
-      prediction.predictedAwayScore !== null &&
-      prediction.predictedAwayScore !== undefined
-    );
+  myPick(id: number) {
+    return this.userPredictionData?.viewerPredictions?.find(p => p.fixtureId === id);
   }
 
-  // Deadline has passed (live/finished) and no prediction was ever submitted.
-  isMissedPrediction(fixture: any): boolean {
-    return (
-      this.isFixtureDisabled(fixture) && !this.hasSubmittedPrediction(fixture.id)
-    );
-  }
-
-  getPredictionPoints(fixture: any): number {
-    const prediction = this.getPredictionForFixture(fixture.id);
-    return prediction?.points || 0;
+  revealed(fixture: Fixture) {
+    return this.userPredictionData?.revealedFixtureIds?.includes(fixture.id)
+      ?? (fixture.status !== 'upcoming' || Date.parse(String(fixture.matchDate)) <= Date.now());
   }
 
   closeModal(): void {
@@ -141,35 +136,6 @@ export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChang
     // Local cleanup
     this.userPredictionData = null;
     this.error = '';
-  }
-
-  getFormattedDate(date: string): string {
-    const utcDate = new Date(date);
-    const localDate = new Date(
-      utcDate.getUTCFullYear(),
-      utcDate.getUTCMonth(),
-      utcDate.getUTCDate(),
-      utcDate.getUTCHours(),
-      utcDate.getUTCMinutes(),
-      utcDate.getUTCSeconds()
-    );
-
-    return localDate.toLocaleString([], {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-
-  isFixtureDisabled(fixture: any): boolean {
-    const deadline = new Date(fixture.deadline);
-    const now = new Date();
-    return (
-      now >= deadline ||
-      fixture.status === "finished" ||
-      fixture.status === "live"
-    );
   }
 
   // UX: Allow Escape key to close when open

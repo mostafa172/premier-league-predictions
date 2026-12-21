@@ -37,6 +37,7 @@ describe('Standings', () => {
   });
 
   it('shows direction only for overall ranks and opens the selected week', async () => {
+    expect(root.textContent).toContain('Rank changes since Gameweek 5');
     expect(root.querySelectorAll('.movement').length).toBe(2);
     expect(root.querySelector('.down')?.textContent).toContain('Down');
     root.querySelectorAll('button')[1].click();
@@ -52,6 +53,28 @@ describe('Standings', () => {
     root.querySelector<HTMLButtonElement>('.rank-row')!.click();
     fixture.detectChanges();
     expect(predictions).toHaveBeenCalledWith(2, 5);
+  });
+
+  it('marks unchanged ranks but leaves missing previous ranks blank', () => {
+    fixture.componentInstance.overall = [{ ...me, movement: 0 }, { ...rival, movement: null }];
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.unchanged').length).toBe(1);
+    expect(root.querySelector('.mine .unchanged')?.textContent).toContain('Rank unchanged');
+  });
+
+  it('shows my pick and keeps an unrevealed rival pick hidden in comparison', () => {
+    predictions.and.returnValue(of({ success: true, data: {
+      fixtures: [{ id: 42, homeTeam: {name:'Home'}, awayTeam: {name:'Away'}, status: 'upcoming' }],
+      viewerPredictions: [{ fixtureId: 42, predictedHomeScore: 2, predictedAwayScore: 0, isDouble: true }],
+      predictions: [], revealedFixtureIds: [], viewerPoints: 0, totalPoints: 0,
+    }}));
+    root.querySelector<HTMLButtonElement>('.rank-row:enabled')!.click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('.compare')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.pair .pick')?.textContent).toContain('2 – 0');
+    expect(root.querySelector('.pair .pick .bonus')?.textContent).toContain('2×');
+    expect(root.querySelector('.pair .pick:last-child')?.textContent).toContain('Hidden until kickoff');
   });
 
   it('handles an empty weekly table without offering an invalid week', () => {

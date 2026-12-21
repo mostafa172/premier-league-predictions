@@ -20,6 +20,19 @@ export class PredictionsComponent implements OnInit, OnDestroy {
   predictionsForm: FormGroup;
   loading = false;
   saving = false;
+  keypadOpen = false;
+  keypadInset = 0;
+  keypadTop = 0;
+  // Keep the save target still between input blur and the keyboard closing.
+  private readonly updateKeypad = () => {
+    const viewport = window.visualViewport;
+    const editing = document.activeElement?.matches('.matchup input');
+    this.keypadOpen = !!viewport && viewport.scale === 1 &&
+      window.innerHeight - viewport.height > 140 && (this.keypadOpen || !!editing);
+    this.keypadInset = viewport && this.keypadOpen
+      ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+    this.keypadTop = viewport?.offsetTop ?? 0;
+  };
   loadError = "";
   selectedDoubleIndex = -1;
   private initialGameweekSubscription?: Subscription;
@@ -49,6 +62,8 @@ export class PredictionsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    window.visualViewport?.addEventListener('resize', this.updateKeypad);
+    window.visualViewport?.addEventListener('scroll', this.updateKeypad);
     this.clock = timer(0, 1000).subscribe(() => this.refreshKickoff());
     this.initialGameweekSubscription = this.fixtureService
       .getClosestActiveGameweek()
@@ -63,6 +78,8 @@ export class PredictionsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    window.visualViewport?.removeEventListener('resize', this.updateKeypad);
+    window.visualViewport?.removeEventListener('scroll', this.updateKeypad);
     this.clock?.unsubscribe();
     this.initialGameweekSubscription?.unsubscribe();
     this.gameweekLoadSubscription?.unsubscribe();

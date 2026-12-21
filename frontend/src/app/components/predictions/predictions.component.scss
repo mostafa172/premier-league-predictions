@@ -182,6 +182,22 @@ h2 {
 
   h2:first-child { margin-top: 0; }
   .save-bar { bottom: calc(4rem + var(--safe-bottom)); }
+  .score-keypad::before {
+    content: "";
+    position: fixed;
+    inset: var(--keypad-top) 0 auto;
+    height: var(--safe-top);
+    background: var(--background);
+    z-index: 1001;
+    pointer-events: none;
+  }
+  .score-keypad .save-bar {
+    position: fixed;
+    inset: auto 0 var(--keypad-inset) 0;
+    padding: .375rem .875rem .5rem;
+    box-shadow: 0 3rem 0 var(--background), 0 5rem 0 var(--background);
+  }
+  .score-keypad form { padding-bottom: 5.5rem; }
 }
 
 @media (min-width: 42.01rem) {

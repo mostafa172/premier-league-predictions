@@ -347,6 +347,7 @@
   .topbar { gap: .25rem; }
   .login-link { padding-inline: .5rem; }
   .navbar:has(.bar-tabs) + main { padding-bottom: calc(4.5rem + var(--safe-bottom)); }
+  .app-container:has(.score-keypad) .navbar .nav-scroll { display: none; }
   .navbar:has(.bar-tabs) {
     padding-inline: 1.125rem;
     background: radial-gradient(ellipse 100% 10rem at right bottom, var(--pitch-highlight), transparent 85%), var(--background);

@@ -480,35 +480,25 @@ export class PredictionsController {
         order: [["matchDate", "ASC"]],
       });
 
-      // Get the target user's predictions for this gameweek
-      const predictions = await Prediction.findAll({
-        where: { userId: parseInt(userId) },
-        include: [
-          {
-            model: Fixture,
-            as: "fixture",
-            where: { gameweek: parseInt(gameweek) },
-            include: [
-              {
-                model: sequelize.models.Team,
-                as: "homeTeam",
-                attributes: ["id", "name", "abbreviation", "logoUrl"],
-              },
-              {
-                model: sequelize.models.Team,
-                as: "awayTeam",
-                attributes: ["id", "name", "abbreviation", "logoUrl"],
-              },
-            ],
-          },
-        ],
-        order: [["fixture", "matchDate", "ASC"]],
+      // Never expose an opponent's pick (including its existence or 2×) before kickoff.
+      const now = Date.now();
+      const revealedFixtureIds = fixtures
+        .filter(f => f.status !== "upcoming" || new Date(f.matchDate).getTime() <= now)
+        .map(f => f.id);
+      const picks = await Prediction.findAll({
+        attributes: ["fixtureId", "userId", "predictedHomeScore", "predictedAwayScore", "points", "isDouble"],
+        where: {
+          [Op.or]: [
+            { userId: currentUserId, fixtureId: fixtures.map(f => f.id) },
+            { userId: Number(userId), fixtureId: revealedFixtureIds },
+          ],
+        },
       });
-
-      // Calculate total points for this gameweek
-      const totalPoints = predictions.reduce(
-        (sum, prediction) => sum + (prediction.points || 0),
-        0
+      const predictions = picks.filter(p => p.userId === Number(userId));
+      const viewerPredictions = picks.filter(p => p.userId === currentUserId);
+      const finished = new Set(fixtures.filter(f => f.status === "finished").map(f => f.id));
+      const points = (rows: Prediction[]) => rows.reduce(
+        (sum, pick) => sum + (finished.has(pick.fixtureId) ? pick.points : 0), 0
       );
 
       return res.status(200).json({
@@ -521,7 +511,10 @@ export class PredictionsController {
           gameweek: parseInt(gameweek),
           fixtures,
           predictions,
-          totalPoints,
+          revealedFixtureIds,
+          viewerPredictions,
+          viewerPoints: points(viewerPredictions),
+          totalPoints: points(predictions),
         },
       });
     } catch (error) {

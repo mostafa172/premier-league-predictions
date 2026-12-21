@@ -21,7 +21,7 @@
       </div>
       <strong *ngIf="mine as me">You · {{ me.totalPoints }} pts</strong>
     </div>
-    <p class="match-meta" *ngIf="!weekly && weeks.length > 1">Rank changes since the start of Gameweek {{ weeks[0].gameweek }}</p>
+    <p class="match-meta" *ngIf="!weekly && weeks.length > 1">Rank changes since Gameweek {{ weeks[1].gameweek }}</p>
     <p role="status" *ngIf="!rows.length">{{ weekly ? 'No gameweek points yet.' : 'No standings yet.' }}</p>
     <div>
       <button class="rank-row" *ngFor="let row of rows" [class.mine]="row.userId === viewerId"
@@ -32,6 +32,9 @@
           <small *ngIf="row.userId === viewerId">You</small>
         </strong>
         <span class="points">
+          <span class="unchanged" *ngIf="!weekly && row.movement === 0">
+            <span aria-hidden="true">–</span><span class="visually-hidden">Rank unchanged</span>
+          </span>
           <span class="movement" *ngIf="!weekly && row.movement as change" [class.down]="change < 0">
             <i aria-hidden="true" class="fas" [ngClass]="change > 0 ? 'fa-arrow-up' : 'fa-arrow-down'"></i>
             <span class="visually-hidden">{{ change > 0 ? 'Up' : 'Down' }}</span>
