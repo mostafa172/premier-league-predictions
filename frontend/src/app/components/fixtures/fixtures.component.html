@@ -8,7 +8,6 @@
       </h1>
       <button *ngIf="isAdmin" class="btn" (click)="addFixture()"><i class="fas fa-plus"></i> Add</button>
     </div>
-    <div class="pitch-sub" *ngIf="!loading && !error">{{ fixtures.length }} fixtures · Local time</div>
   </header>
   <p *ngIf="loading" role="status">Loading fixtures…</p>
   <p *ngIf="error" role="alert">{{ error }}</p>

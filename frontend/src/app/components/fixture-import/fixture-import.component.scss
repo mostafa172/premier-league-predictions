@@ -42,7 +42,7 @@ img { object-fit: contain; }
 .status a { display: flex; justify-content: end; }
 .actions {
   position: sticky;
-  bottom: calc(var(--nav-offset, 0px) + var(--safe-bottom, 0px));
+  bottom: 0;
   z-index: 2;
   padding: .75rem 1rem;
   box-shadow: var(--shadow);

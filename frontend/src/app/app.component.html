@@ -23,19 +23,18 @@
             [attr.aria-label]="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
             [title]="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
           >
-            <i class="fa-solid" [class.fa-sun]="darkMode" [class.fa-moon]="!darkMode" aria-hidden="true"></i>
+            @if (darkMode) {
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="5" fill="currentColor"/>
+                <path d="M12 1.5V4 M12 20v2.5 M1.5 12H4 M20 12h2.5 M4.6 4.6l1.8 1.8 M17.6 17.6l1.8 1.8 M4.6 19.4l1.8-1.8 M17.6 6.4l1.8-1.8"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            } @else {
+              <i class="fa-solid fa-moon" aria-hidden="true"></i>
+            }
           </button>
           <ng-container *ngIf="isLoggedIn; else loggedOut">
-            <button class="profile-menu" type="button" aria-label="Account" (click)="profile.showModal()"><span>{{ initials }}</span></button>
-            <dialog #profile class="account-sheet" aria-label="Account" (click)="profile.close()">
-              <div (click)="$event.stopPropagation()">
-                <div class="pitch-line">
-                  <strong>{{ currentUser?.username }}</strong>
-                  <button class="icon-btn" aria-label="Close account" (click)="profile.close()"><i class="fas fa-times"></i></button>
-                </div>
-                <button class="btn btn-danger" (click)="profile.close(); logout()"><i class="fas fa-right-from-bracket"></i> Log out</button>
-              </div>
-            </dialog>
+            <button *ngIf="isAdmin" class="profile-menu" type="button" aria-label="Account" (click)="profile.showModal()"><span>{{ initials }}</span></button>
             <span class="account" *ngIf="currentUser">
               <span class="account-icon" aria-hidden="true">
                 <i class="fa-solid fa-user"></i>
@@ -64,10 +63,6 @@
 
       <div class="nav-scroll" *ngIf="isLoggedIn">
         <div class="bar-tabs" aria-label="Primary">
-          <a class="predictions-tab" routerLink="/predictions" routerLinkActive="active" ariaCurrentWhenActive="page">
-            <i class="fa-solid fa-pen" aria-hidden="true"></i>
-            <span>Predictions</span>
-          </a>
           <a routerLink="/fixtures" routerLinkActive="active" ariaCurrentWhenActive="page">
             <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
             <span>Fixtures</span>
@@ -75,6 +70,10 @@
           <a routerLink="/leaderboard" routerLinkActive="active" ariaCurrentWhenActive="page">
             <i class="fa-solid fa-trophy" aria-hidden="true"></i>
             <span>Standings</span>
+          </a>
+          <a class="predictions-tab" routerLink="/predictions" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+            <span>Predictions</span>
           </a>
           <a routerLink="/leagues" routerLinkActive="active" ariaCurrentWhenActive="page">
             <i class="fa-solid fa-users" aria-hidden="true"></i>
@@ -89,14 +88,28 @@
             <i class="fa-solid fa-gear" aria-hidden="true"></i>
             <span>Admin</span>
           </a>
+          <button *ngIf="!isAdmin" class="account-tab" type="button" aria-haspopup="dialog" (click)="profile.showModal()">
+            <i class="fa-solid fa-user" aria-hidden="true"></i>
+            <span>Account</span>
+          </button>
         </div>
       </div>
     </div>
   </nav>
 
-  <main class="main-content">
+  <dialog #profile class="account-sheet" aria-label="Account" (click)="profile.close()">
+    <div (click)="$event.stopPropagation()">
+      <div class="pitch-line">
+        <strong>{{ currentUser?.username }}</strong>
+        <button class="icon-btn" aria-label="Close account" (click)="profile.close()"><i class="fas fa-times"></i></button>
+      </div>
+      <button class="btn btn-danger" (click)="profile.close(); logout()"><i class="fas fa-right-from-bracket"></i> Log out</button>
+    </div>
+  </dialog>
+
+  <main class="main-content" #content>
     <app-install-guide #install [signedIn]="isLoggedIn"></app-install-guide>
-    <router-outlet></router-outlet>
+    <router-outlet (activate)="content.scrollTop = 0"></router-outlet>
   </main>
 
   <app-loading *ngIf="isLoading"></app-loading>

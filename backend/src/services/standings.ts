@@ -22,7 +22,7 @@ export function rankStandings(players: Player[], weeks: number[], viewerId?: num
       player,
       points: previous ? points - (player.scores[latest] ?? 0)
         : week === undefined ? points : player.scores[week] ?? 0
-    })).filter(row => !global || row.points > 0)
+    })).filter(row => row.points > 0)
       .sort((a, b) => b.points - a.points);
   }
 
@@ -46,6 +46,7 @@ export function rankStandings(players: Player[], weeks: number[], viewerId?: num
     });
   }
   return {
+    memberCount: players.length,
     overall: rows(),
     gameweeks: weeks.map(gameweek => ({ gameweek, rows: rows(gameweek) }))
   };

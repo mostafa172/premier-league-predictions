@@ -16,7 +16,7 @@ const adminOnly: CanActivateFn = () =>
   inject(Router).createUrlTree(["/predictions"]);
 
 const routes: Routes = [
-  { path: "", redirectTo: "/auth", pathMatch: "full" },
+  { path: "", redirectTo: "/predictions", pathMatch: "full" },
   { path: "auth", component: AuthComponent },
   { path: "fixtures", component: FixturesComponent, canActivate: [AuthGuard] },
   {

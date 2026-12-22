@@ -181,7 +181,6 @@ h2 {
 
 
   h2:first-child { margin-top: 0; }
-  .save-bar { bottom: calc(4rem + var(--safe-bottom)); }
   .score-keypad::before {
     content: "";
     position: fixed;

@@ -249,7 +249,7 @@
   }
 }
 
-.bar-tabs a {
+.bar-tabs :where(a, .account-tab) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -300,6 +300,8 @@
   }
 }
 
+.bar-tabs button.account-tab { display: none; background: transparent; }
+
 .main-content {
   min-width: 0;
   flex: 1 0 auto;
@@ -346,30 +348,39 @@
   .nav-user { gap: 0; }
   .topbar { gap: .25rem; }
   .login-link { padding-inline: .5rem; }
-  .navbar:has(.bar-tabs) + main { padding-bottom: calc(4.5rem + var(--safe-bottom)); }
+  // Keep both bars in the layout so scrolling can't expose rows beneath the tabs.
+  .app-container:has(.bar-tabs) {
+    height: 100dvh;
+    .main-content {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      &:has(.modal-overlay, dialog[open]) { overflow: hidden; }
+    }
+  }
+  .app-container:has(.account-sheet[open]) .main-content { overflow: hidden; }
   .app-container:has(.score-keypad) .navbar .nav-scroll { display: none; }
   .navbar:has(.bar-tabs) {
-    padding-inline: 1.125rem;
-    background: radial-gradient(ellipse 100% 10rem at right bottom, var(--pitch-highlight), transparent 85%), var(--background);
-    border: 0;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    &, .navbar__inner { display: contents; }
+    .topbar {
+      flex: none;
+      padding: calc(var(--space-3) + var(--safe-top)) 1.125rem var(--space-2);
+      background: radial-gradient(ellipse 100% 10rem at right bottom, var(--pitch-highlight), transparent 85%), var(--background);
+    }
 
     .brand-kicker, .account, .logout { display: none; }
     .profile-menu { display: block; }
 
     .nav-scroll {
-      position: fixed;
-      inset: auto 0 0;
+      flex: none;
+      order: 1;
       margin: 0;
       width: 100%;
       background: var(--background);
       padding-bottom: var(--safe-bottom);
-      border-top: 1px solid var(--border-color);
     }
-
-    .bar-tabs { min-height: 4rem; }
   }
 
   .navbar {
@@ -396,28 +407,44 @@
   }
 
   .nav-scroll {
-    width: calc(100% + (2 * var(--space-3)));
-    margin-right: calc(-1 * var(--space-3));
-    margin-left: calc(-1 * var(--space-3));
-    overflow: hidden;
+    padding-top: 1.375rem;
+    overflow: visible;
   }
 
   .bar-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.3fr 1fr 1fr;
     width: 100%;
-    max-width: none;
-    justify-content: space-evenly;
+    overflow: visible;
     gap: 0;
-    padding: var(--space-1);
+    padding: 0 .25rem .375rem;
     background: transparent;
     border: 0;
+    border-top: 1px solid var(--border-color);
     border-radius: 0;
   }
 
-  .bar-tabs a {
+  .bar-tabs button.account-tab { display: inline-flex; }
+  .bar-tabs a.predictions-tab i {
+    position: absolute;
+    bottom: 1.5625rem;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--primary-color);
+    &::before { color: var(--on-primary); }
+    font-size: 1.125rem;
+    box-shadow: 0 0 0 4px var(--background);
+  }
+  .bar-tabs .predictions-tab span { margin-top: 1.25rem; font-weight: 850; }
+  .bar-tabs :where(a, .account-tab) {
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-1);
     min-width: var(--touch-target);
+    min-height: 3rem;
     font-size: 0.75rem;
     border-radius: var(--radius-sm);
 
@@ -433,8 +460,8 @@
 }
 
 @media (max-width: 24rem) {
-  .navbar:has(.bar-tabs) { padding-inline: .75rem; }
-  .bar-tabs a {
+  .navbar:has(.bar-tabs) .topbar { padding-inline: .75rem; }
+  .bar-tabs :where(a, .account-tab) {
     padding-inline: 0;
     font-size: 0.6875rem;
   }

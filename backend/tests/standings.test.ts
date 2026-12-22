@@ -27,10 +27,20 @@ describe('standings', () => {
     expect(result.gameweeks[0].rows[10]).toMatchObject({ userId: 11, rank: 12 });
   });
 
-  it('keeps zero-point league members and breaks ties in the supplied username order', () => {
+  it('counts every member but ranks only scorers in the supplied username order for ties', () => {
     const result = rankStandings([player(1, { 1: 4 }), player(2, { 1: 4 }), player(3, {})], [1]);
-    expect(result.overall.map(r => r.movement)).toEqual([null, null, null]);
-    expect(result.gameweeks[0].rows.map(r => [r.id, r.rank])).toEqual([[1, 1], [2, 2], [3, 3]]);
-    expect(rankStandings([player(1, {})], [], 1)).toEqual({ overall: [], gameweeks: [] });
+    expect(result.memberCount).toBe(3);
+    expect(result.overall.map(r => r.movement)).toEqual([null, null]);
+    expect(result.gameweeks[0].rows.map(r => [r.id, r.rank])).toEqual([[1, 1], [2, 2]]);
+    expect(rankStandings([player(1, {})], [], 1)).toMatchObject({ overall: [], gameweeks: [] });
+  });
+
+  it('shows all league scorers beyond ten and applies eligibility per week and to prior ranks', () => {
+    const players = Array.from({ length: 12 }, (_, i) => player(i + 1, { 1: 1, 2: i }));
+    const result = rankStandings([...players, player(13, { 1: 0, 2: 20 }), player(14, { 2: 0 })], [2, 1]);
+    expect(result.overall).toHaveLength(13);
+    expect(result.overall[0]).toMatchObject({ id: 13, rank: 1, movement: null });
+    expect(result.gameweeks[0].rows.map(r => r.id)).toEqual([13,12,11,10,9,8,7,6,5,4,3,2]);
+    expect(result.gameweeks[1].rows).toHaveLength(12);
   });
 });

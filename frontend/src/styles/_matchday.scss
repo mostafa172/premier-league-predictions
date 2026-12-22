@@ -79,7 +79,6 @@ body:has(dialog[open], .modal-overlay) { overflow:hidden; }
 .modal-content .modal-header { background:radial-gradient(ellipse at right,var(--pitch-highlight),transparent 90%); }
 .modal-header h3 { margin:0; }
 @media(max-width:42rem) {
-  :root { --nav-offset:4rem; }
   .match-page > .pitch {
     margin:0 -.875rem 1rem;
     padding:.375rem 1.125rem 1.125rem;

@@ -15,7 +15,7 @@
     </ng-container>
   </header>
   <ng-container *ngIf="leagueDetails && !loading">
-    <h2>Standings · {{ leagueDetails.members.length }} {{ leagueDetails.members.length === 1 ? 'member' : 'members' }}</h2>
+    <h2>Standings · {{ leagueDetails.league.memberCount }} {{ leagueDetails.league.memberCount === 1 ? 'member' : 'members' }}</h2>
     <app-leaderboard [league]="leagueDetails"></app-leaderboard>
     <button class="manage" *ngIf="!isCreator" (click)="openLeaveModal()">Leave league</button>
     <button class="manage" *ngIf="isCreator" (click)="openDeleteModal()">Delete league</button>

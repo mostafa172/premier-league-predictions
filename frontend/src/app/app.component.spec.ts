@@ -6,7 +6,7 @@ import { InstallGuideComponent } from "./components/install-guide/install-guide.
 import { LoadingComponent } from "./components/loading/loading.component";
 import { AuthService } from "./services/auth.service";
 
-describe("Header theme switch", () => {
+describe("App header and navigation", () => {
   const root = document.documentElement;
   const originalTheme = root.dataset["theme"];
 
@@ -30,6 +30,21 @@ describe("Header theme switch", () => {
     else root.removeAttribute("data-theme");
   });
 
+  for (const isAdmin of [false, true]) {
+    it(`centers Predictions and provides account access for ${isAdmin ? "admins" : "players"}`, () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.isLoggedIn = true;
+      fixture.componentInstance.currentUser = { username: "Alex", isAdmin };
+      fixture.detectChanges();
+      const app: HTMLElement = fixture.nativeElement;
+      expect(Array.from(app.querySelectorAll(".bar-tabs span"), tab => tab.textContent?.trim()))
+        .toEqual(["Fixtures", "Standings", "Predictions", "Leagues", isAdmin ? "Admin" : "Account"]);
+      app.querySelector<HTMLButtonElement>(isAdmin ? ".profile-menu" : ".account-tab")!.click();
+      expect(app.querySelector<HTMLDialogElement>(".account-sheet")!.open).toBeTrue();
+    });
+  }
+
   it("uses the initial palette and saves an explicit choice", () => {
     root.dataset["theme"] = "dark";
     const save = spyOn(Storage.prototype, "setItem");
@@ -37,7 +52,7 @@ describe("Header theme switch", () => {
     fixture.detectChanges();
     const button: HTMLButtonElement = fixture.nativeElement.querySelector(".theme-toggle");
     expect(button.getAttribute("aria-label")).toBe("Switch to light mode");
-    expect(button.querySelector(".fa-sun")).toBeTruthy();
+    expect(button.querySelector("svg circle")).toBeTruthy();
     button.click();
     fixture.detectChanges();
     expect(root.dataset["theme"]).toBe("light");

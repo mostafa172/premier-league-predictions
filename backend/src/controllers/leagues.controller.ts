@@ -272,11 +272,12 @@ export class LeaguesController {
         return res.status(404).json({ success: false, message: 'League not found' });
       }
 
-      const { overall: members, gameweeks } = await getStandings({ leagueId: Number(leagueId) });
+      const { overall: members, gameweeks, memberCount } = await getStandings({ leagueId: Number(leagueId) });
 
       // Add isCreator property to league object
       const leagueData = {
         ...league.toJSON(),
+        memberCount,
         isCreator: league.createdBy === userId
       };
 
