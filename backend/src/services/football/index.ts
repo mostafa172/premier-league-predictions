@@ -3,7 +3,8 @@ import { pool } from '../../config/database';
 import { FOOTBALL_CONFIG } from '../../config/football';
 import { SyncJob } from '../../models/SyncRun';
 import { FootballProvider, createFootballProvider } from '../../integrations/football';
-import { SyncReport, createReport, withSyncRun } from './sync-report';
+import { SyncReport, createReport, record, withSyncRun } from './sync-report';
+import { publishDueBonuses } from '../bonuses/publication';
 import { syncSchedule } from './schedule-sync.service';
 import {
   syncResults,
@@ -203,6 +204,13 @@ const executeJob = async (
       }
 
       report.apiRequests = provider.requestCount;
+      // Even an idle results tick can catch a manual settlement or recover
+      // from a crash between scoring the last match and publishing the week.
+      const publishes = [SyncJob.RESULTS, SyncJob.RECONCILE, SyncJob.VERIFY_RESULTS, SyncJob.SCHEDULE];
+      if (!dryRun && !report.scoringIncomplete && publishes.includes(job)) {
+        const count = await publishDueBonuses();
+        if (count) record(report, 'publish', 'Bonuses', `Published for ${count} fixture(s)`);
+      }
     })
   );
 };

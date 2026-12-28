@@ -6,6 +6,7 @@ export type SyncAction =
   | 'adopt'
   | 'skip'
   | 'score'
+  | 'publish'
   | 'team';
 
 export interface SyncChange {
@@ -25,6 +26,7 @@ export interface SyncReport {
   updated: number;
   skipped: number;
   predictionsScored: number;
+  scoringIncomplete?: boolean;
   apiRequests: number;
   warnings: string[];
   changes: SyncChange[];

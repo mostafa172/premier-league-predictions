@@ -55,24 +55,19 @@ export function rankStandings(players: Player[], weeks: number[], viewerId?: num
 export async function getStandings(scope: { viewerId: number } | { leagueId: number }) {
   const league = 'leagueId' in scope;
   const weeks = await sequelize.query<{ gameweek: number }>(
-    "SELECT DISTINCT gameweek FROM fixtures WHERE status = 'finished' ORDER BY gameweek DESC",
+    "SELECT DISTINCT gameweek FROM fixtures WHERE status = 'finished' AND NOT bonus_deferred ORDER BY gameweek DESC",
     { type: QueryTypes.SELECT }
   );
   // Only expose awarded points. A future pick must not affect either table.
   const players = await sequelize.query<Player>(`
     SELECT u.id, u.username,
       ${league ? 'lm.joined_at AS "joinedAt", l.created_by = u.id AS "isCreator",' : ''}
-      COALESCE(jsonb_object_agg(s.gameweek, s.points)
+      COALESCE(jsonb_object_agg(s.gameweek, s.total_points)
         FILTER (WHERE s.gameweek IS NOT NULL), '{}'::jsonb) AS scores
     FROM users u
     ${league ? `JOIN league_memberships lm ON lm.user_id = u.id AND lm.league_id = :leagueId
                JOIN leagues l ON l.id = lm.league_id` : ''}
-    LEFT JOIN (
-      SELECT p.user_id, f.gameweek, SUM(p.points) AS points
-      FROM predictions p JOIN fixtures f ON f.id = p.fixture_id
-      WHERE f.status = 'finished'
-      GROUP BY p.user_id, f.gameweek
-    ) s ON s.user_id = u.id
+    LEFT JOIN weekly_scores s ON s.user_id = u.id
     GROUP BY u.id, u.username ${league ? ', lm.joined_at, l.created_by' : ''}
     ORDER BY u.username, u.id
   `, { type: QueryTypes.SELECT, replacements: league ? { leagueId: scope.leagueId } : {} });

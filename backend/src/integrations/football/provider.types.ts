@@ -33,6 +33,9 @@ export interface ProviderMatch {
   awayTeam: ProviderTeam;
   homeScore: number | null;
   awayScore: number | null;
+  /** Only a complete, regulation-time split can settle a half-based choice. */
+  halftimeHome?: number | null;
+  halftimeAway?: number | null;
 }
 
 export interface ProviderCompetition {

@@ -1,3 +1,5 @@
+import { markSettled } from '../services/bonuses/settlement';
+import { halftimePatch } from './halftime';
 /* filepath: backend/src/controllers/admin.controller.ts */
 import { Request, Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
@@ -132,10 +134,12 @@ export class AdminController {
         });
       }
 
-      // Update fixture with proper enum value
+      const split = halftimePatch(fixture, req.body);
+      if (!split) return res.status(400).json({ success: false, message: 'Invalid halftime score' });
       await fixture.update({
-        homeScore,
-        awayScore,
+        ...split,
+        ...(homeScore !== undefined && { homeScore }),
+        ...(awayScore !== undefined && { awayScore }),
         status: validStatus || FixtureStatus.FINISHED,
         // An explicit admin result is authoritative and must not be replaced
         // by a pending automatic verification from an older provider read.
@@ -157,6 +161,10 @@ export class AdminController {
       for (const prediction of predictions) {
         await prediction.calculateAndUpdatePoints();
         updatedPredictions++;
+      }
+      if (fixture.status === FixtureStatus.FINISHED && fixture.homeScore != null && fixture.awayScore != null) {
+        await markSettled(fixture.id, fixture.homeScore, fixture.awayScore,
+          fixture.halftimeHome, fixture.halftimeAway);
       }
 
       return res.status(200).json({
@@ -190,7 +198,7 @@ export class AdminController {
       // Update fixtures that should be live (using proper enum values)
       const fixturesToLive = await Fixture.findAll({
         where: {
-          status: FixtureStatus.UPCOMING, // Use enum instead of string
+          status: FixtureStatus.UPCOMING, bonusDeferred: false,
           matchDate: {
             [Op.lte]: now
           }

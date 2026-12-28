@@ -33,6 +33,7 @@ interface RawMatch {
   homeTeam: RawTeam;
   awayTeam: RawTeam;
   score?: {
+    duration?: string;
     fullTime?: RawScoreLine;
     halfTime?: RawScoreLine;
   };
@@ -108,6 +109,15 @@ export const mapRawMatch = (
   // for the brief window where only the interval result is published.
   const fullTime = raw.score?.fullTime;
   const halfTime = raw.score?.halfTime;
+  const regulation = raw.score?.duration == null || raw.score.duration === 'REGULAR';
+  // Preserve the provider's existing result for cup ties, but never count
+  // extra time, shootouts or awarded scores as goals in the second half.
+  const split = raw.status === 'FINISHED' && regulation &&
+    halfTime?.home != null && halfTime.away != null &&
+    Number.isInteger(halfTime.home) && Number.isInteger(halfTime.away) &&
+    fullTime?.home != null && fullTime.away != null &&
+    halfTime.home >= 0 && halfTime.home <= fullTime.home &&
+    halfTime.away >= 0 && halfTime.away <= fullTime.away ? halfTime : null;
   const line =
     fullTime?.home !== null && fullTime?.home !== undefined
       ? fullTime
@@ -126,6 +136,8 @@ export const mapRawMatch = (
     awayTeam: mapRawTeam(raw.awayTeam),
     homeScore: line?.home ?? null,
     awayScore: line?.away ?? null,
+    halftimeHome: split?.home ?? null,
+    halftimeAway: split?.away ?? null,
   };
 };
 

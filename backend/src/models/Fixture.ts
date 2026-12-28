@@ -2,6 +2,13 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/sequelize';
 import { Op } from 'sequelize';
+import type { BonusChoice } from '../services/bonuses/choices';
+
+interface BonusMenu {
+  model: string;
+  publishedAt: string;
+  choices: BonusChoice[];
+}
 
 // Export the FixtureStatus enum
 export enum FixtureStatus {
@@ -16,10 +23,16 @@ interface FixtureAttributes {
   awayTeamId: number;
   matchDate: Date;
   gameweek: number;
+  readonly scoringVersion: 'classic' | 'gw19';
   status: FixtureStatus;
   homeScore?: number;
   awayScore?: number;
+  halftimeHome?: number | null;
+  halftimeAway?: number | null;
+  halftimePending?: boolean;
   deadline: Date;
+  bonusMenu?: BonusMenu | null;
+  bonusDeferred?: boolean;
   competitionCode?: string | null;
   externalId?: number | null;
   syncSource?: string | null;
@@ -29,7 +42,7 @@ interface FixtureAttributes {
   updatedAt?: Date;
 }
 
-interface FixtureCreationAttributes extends Optional<FixtureAttributes, 'id' | 'homeScore' | 'awayScore' | 'competitionCode' | 'externalId' | 'syncSource' | 'lastSyncedAt' | 'resultVerifiedAt' | 'createdAt' | 'updatedAt'> {}
+interface FixtureCreationAttributes extends Optional<Omit<FixtureAttributes, 'scoringVersion'>, 'id' | 'homeScore' | 'awayScore' | 'competitionCode' | 'externalId' | 'syncSource' | 'lastSyncedAt' | 'resultVerifiedAt' | 'createdAt' | 'updatedAt'> {}
 
 export class Fixture extends Model<FixtureAttributes, FixtureCreationAttributes> implements FixtureAttributes {
   public id!: number;
@@ -37,10 +50,16 @@ export class Fixture extends Model<FixtureAttributes, FixtureCreationAttributes>
   public awayTeamId!: number;
   public matchDate!: Date;
   public gameweek!: number;
+  public readonly scoringVersion!: FixtureAttributes['scoringVersion'];
   public status!: FixtureStatus;
   public homeScore?: number;
   public awayScore?: number;
+  public halftimeHome?: number | null;
+  public halftimeAway?: number | null;
+  public halftimePending?: boolean;
   public deadline!: Date;
+  public bonusMenu?: BonusMenu | null;
+  public bonusDeferred?: boolean;
   public competitionCode?: string | null;
   public externalId?: number | null;
   public syncSource?: string | null;
@@ -126,6 +145,14 @@ Fixture.init(
       type: DataTypes.INTEGER,
       allowNull: false,
     },
+    scoringVersion: {
+      type: DataTypes.TEXT,
+      field: 'scoring_version',
+      // PostgreSQL generates this field, so inserts must omit it.
+      set() {
+        throw new Error('The assigned gameweek determines the scoring version');
+      },
+    },
     status: {
       type: DataTypes.ENUM(FixtureStatus.UPCOMING, FixtureStatus.LIVE, FixtureStatus.FINISHED),
       defaultValue: FixtureStatus.UPCOMING,
@@ -140,9 +167,21 @@ Fixture.init(
       allowNull: true,
       field: 'away_score',
     },
+    halftimeHome: { type: DataTypes.SMALLINT, field: 'halftime_home', allowNull: true },
+    halftimeAway: { type: DataTypes.SMALLINT, field: 'halftime_away', allowNull: true },
+    halftimePending: { type: DataTypes.BOOLEAN, field: 'halftime_pending', allowNull: false, defaultValue: false },
     deadline: {
       type: DataTypes.DATE,
       allowNull: false,
+    },
+    bonusMenu: {
+      type: DataTypes.JSONB, field: 'bonus_menu',
+      get() {
+        return this.gameweek < 19 || this.bonusDeferred ? null : this.getDataValue('bonusMenu') ?? null;
+      },
+    },
+    bonusDeferred: {
+      type: DataTypes.BOOLEAN, field: 'bonus_deferred', allowNull: false, defaultValue: false,
     },
     competitionCode: {
       type: DataTypes.STRING(12), allowNull: true, field: 'competition_code',
@@ -173,5 +212,14 @@ Fixture.init(
     modelName: 'Fixture',
     tableName: 'fixtures',
     underscored: true,
+    hooks: {
+      beforeUpdate(fixture, options) {
+        // Refresh the generated value on an in-memory fixture after reassignment.
+        if (fixture.changed('gameweek') || fixture.changed('homeTeamId') || fixture.changed('awayTeamId')
+          || fixture.changed('status') || fixture.changed('halftimeHome') || fixture.changed('halftimeAway')) {
+          options.returning = true;
+        }
+      },
+    },
   }
 );

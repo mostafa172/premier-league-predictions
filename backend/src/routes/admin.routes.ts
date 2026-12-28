@@ -8,7 +8,12 @@ import { adminController } from '../controllers/admin.controller';
 import { authenticateToken } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/admin.middleware';
 
+import { bonusMenus, changeBonusMenu } from '../controllers/bonus-menus.controller';
+
 const router = Router();
+router.get('/bonus-menus', audit('admin.bonus_menus'), authenticateToken, requireAdmin, bonusMenus);
+router.post('/bonus-menus/:fixtureId/preview', audit('admin.bonus_preview'), authenticateToken, requireAdmin, changeBonusMenu(false));
+router.post('/bonus-menus/:fixtureId/publish', audit('admin.bonus_publish'), authenticateToken, requireAdmin, changeBonusMenu(true));
 
 router.get('/errors', audit('admin.errors'), authenticateToken, requireAdmin, errorSummary);
 

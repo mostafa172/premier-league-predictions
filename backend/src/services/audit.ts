@@ -18,7 +18,7 @@ function positiveId(value: unknown): number | undefined {
 }
 
 const reasons = new Set(['deadline_passed', 'double_locked', 'duplicate_pick', 'fixture_closed',
-  'invalid_credentials', 'invalid_score', 'league_not_found', 'already_joined']);
+  'invalid_credentials', 'invalid_score', 'invalid_bonus', 'special_locked', 'league_not_found', 'already_joined']);
 
 export function eventDetails(input: Record<string, unknown>) {
   const result: Record<string, number | boolean | string> = {};

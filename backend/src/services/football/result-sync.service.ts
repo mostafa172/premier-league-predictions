@@ -3,8 +3,9 @@ import { Fixture, FixtureStatus } from '../../models/Fixture';
 import { Prediction } from '../../models/Prediction';
 import { FootballProvider, ProviderMatch } from '../../integrations/football';
 import { SyncReport, record, warn } from './sync-report';
-import { isFrozen, matchLabel } from './schedule-sync.service';
+import { fillMissingHalftime, isFrozen, matchLabel } from './schedule-sync.service';
 import { invalidateHeadToHead } from './h2h.service';
+import { markSettled } from '../bonuses/settlement';
 
 export interface ResultSyncOptions {
   dryRun: boolean;
@@ -83,7 +84,12 @@ export const findStaleCandidates = async (
   Fixture.findAll({
     where: {
       syncSource: source,
-      status: { [Op.in]: [FixtureStatus.UPCOMING, FixtureStatus.LIVE] },
+      [Op.or]: [
+        { status: { [Op.in]: [FixtureStatus.UPCOMING, FixtureStatus.LIVE] } },
+        // The DB marks only owned PL fixtures without a known split. Reuse
+        // this bounded hourly fetch even after the final score was verified.
+        { status: FixtureStatus.FINISHED, halftimePending: true },
+      ],
       matchDate: {
         [Op.between]: [
           new Date(now.getTime() - options.lookbackHours * HOUR),
@@ -128,6 +134,7 @@ export const promoteKickedOffFixtures = async (
   const kickedOff = await Fixture.findAll({
     where: {
       status: FixtureStatus.UPCOMING,
+      bonusDeferred: false,
       matchDate: { [Op.lte]: now },
     },
     order: [['matchDate', 'ASC']],
@@ -167,21 +174,39 @@ export const applyMatchResult = async (
 
     // A status-only correction, so a fixture we marked live off the clock does
     // not sit there claiming to be in play. Scores are never involved.
-    if (fixture.status !== FixtureStatus.UPCOMING) {
+    if (fixture.status !== FixtureStatus.UPCOMING || !fixture.bonusDeferred) {
       if (options.dryRun) {
-        record(report, 'update', label, 'would move back to upcoming');
+        record(report, 'update', label, 'would defer fixture');
         return;
       }
       await fixture.update({
         status: FixtureStatus.UPCOMING,
+        bonusDeferred: true,
         lastSyncedAt: new Date(),
       });
-      record(report, 'update', label, `${match.status}, moved back to upcoming`);
+      record(report, 'update', label, `${match.status}, fixture deferred`);
       return;
     }
 
     record(report, 'skip', label, `${match.status} at provider`);
     return;
+  }
+
+  // Restore a reactivated fixture even when the provider has not yet supplied
+  // its score. In that case it must block publication until it settles.
+  if (fixture.bonusDeferred && (match.status !== 'finished' ||
+      match.homeScore == null || match.awayScore == null)) {
+    if (!options.dryRun) {
+      await fixture.update({
+        bonusDeferred: false,
+        status: match.status === 'upcoming' ? FixtureStatus.UPCOMING : FixtureStatus.LIVE,
+        matchDate: match.kickoff,
+        deadline: match.kickoff,
+        lastSyncedAt: new Date(),
+      });
+    }
+    record(report, 'update', label, options.dryRun ? 'would restore fixture' : 'fixture restored');
+    if (match.status !== 'finished') return;
   }
 
   if (match.status !== 'finished') {
@@ -211,14 +236,17 @@ export const applyMatchResult = async (
 
   await fixture.update({
     status: FixtureStatus.FINISHED,
+    bonusDeferred: false,
     homeScore: match.homeScore,
     awayScore: match.awayScore,
+    halftimeHome: match.halftimeHome ?? null,
+    halftimeAway: match.halftimeAway ?? null,
     lastSyncedAt: new Date(),
     resultVerifiedAt: null,
   });
   record(report, 'update', label, detail);
 
-  report.predictionsScored += await scorePredictions(fixture.id, report, label);
+  report.predictionsScored += await scorePredictions(fixture, match.homeScore, match.awayScore, report, label);
 
   // These two clubs have just met, so their cached history is a match out of
   // date. Dropping it lets the h2h job refetch before their next meeting.
@@ -255,11 +283,23 @@ export const applyVerifiedMatchResult = async (
 
   const previousHome = fixture.homeScore;
   const previousAway = fixture.awayScore;
-  const changed =
+  const scoreChanged =
     previousHome !== match.homeScore || previousAway !== match.awayScore;
-  const detail = changed
+  // An incomplete verification must not erase a valid interval score. Drop
+  // it only when a corrected final score makes the saved split impossible.
+  const keep = fixture.halftimeHome != null && fixture.halftimeAway != null &&
+    fixture.halftimeHome <= match.homeScore && fixture.halftimeAway <= match.awayScore;
+  const halftimeHome = match.halftimeHome ?? (keep ? fixture.halftimeHome : null);
+  const halftimeAway = match.halftimeAway ?? (keep ? fixture.halftimeAway : null);
+  const halfChanged = (fixture.halftimeHome ?? null) !== halftimeHome ||
+    (fixture.halftimeAway ?? null) !== halftimeAway;
+  const changed = scoreChanged || halfChanged;
+  let detail = scoreChanged
     ? `provider corrected ${previousHome}-${previousAway} to ${match.homeScore}-${match.awayScore}`
     : `confirmed ${match.homeScore}-${match.awayScore}`;
+  if (halfChanged) detail += halftimeHome == null
+    ? ', incompatible halftime split cleared'
+    : `, halftime updated to ${halftimeHome}-${halftimeAway}`;
 
   if (options.dryRun) {
     record(report, changed ? 'update' : 'skip', label, `would mark verified: ${detail}`);
@@ -269,6 +309,8 @@ export const applyVerifiedMatchResult = async (
   await fixture.update({
     homeScore: match.homeScore,
     awayScore: match.awayScore,
+    halftimeHome,
+    halftimeAway,
     lastSyncedAt: new Date(),
     resultVerifiedAt: new Date(),
   });
@@ -282,16 +324,20 @@ export const applyVerifiedMatchResult = async (
   // Warnings are persisted in sync_runs, giving corrections a durable audit
   // entry even before a dedicated per-fixture event log is introduced.
   warn(report, `${label}: ${detail}.`);
-  report.predictionsScored += await scorePredictions(fixture.id, report, label);
+  if (scoreChanged || fixture.gameweek >= 19) {
+    report.predictionsScored += await scorePredictions(fixture, match.homeScore, match.awayScore, report, label);
+  }
 };
 
 /** Reuses the same scoring path the admin result endpoint uses. */
 const scorePredictions = async (
-  fixtureId: number,
+  fixture: Fixture,
+  homeScore: number,
+  awayScore: number,
   report: SyncReport,
   label: string
 ): Promise<number> => {
-  const predictions = await Prediction.findAll({ where: { fixtureId } });
+  const predictions = await Prediction.findAll({ where: { fixtureId: fixture.id } });
   let scored = 0;
 
   for (const prediction of predictions) {
@@ -299,6 +345,7 @@ const scorePredictions = async (
       await prediction.calculateAndUpdatePoints();
       scored += 1;
     } catch (error) {
+      report.scoringIncomplete = true;
       warn(
         report,
         `Could not score prediction #${prediction.id} for ${label}: ${
@@ -308,6 +355,9 @@ const scorePredictions = async (
     }
   }
 
+  if (scored === predictions.length) {
+    await markSettled(fixture.id, homeScore, awayScore, fixture.halftimeHome ?? null, fixture.halftimeAway ?? null);
+  }
   if (scored > 0) record(report, 'score', label, `scored ${scored} prediction(s)`);
   return scored;
 };
@@ -359,7 +409,23 @@ const applyToCandidates = async (
       continue;
     }
 
-    await applyMatchResult(fixture, match, report, options);
+    if (fixture.status === FixtureStatus.FINISHED && fixture.halftimePending) {
+      // This retry can fill a split but must never rewrite a frozen final.
+      if (match.homeScore !== fixture.homeScore || match.awayScore !== fixture.awayScore ||
+          match.halftimeHome == null || match.halftimeAway == null) {
+        warn(report, `${fixtureLabel(fixture)} still missing a matching halftime result.`);
+        report.skipped += 1;
+        continue;
+      }
+      const saved = await fillMissingHalftime(fixture, match, report, options);
+      if (saved && saved.homeScore != null && saved.awayScore != null) {
+        report.predictionsScored += await scorePredictions(
+          saved, saved.homeScore, saved.awayScore, report, matchLabel(match)
+        );
+      }
+    } else {
+      await applyMatchResult(fixture, match, report, options);
+    }
   }
 };
 

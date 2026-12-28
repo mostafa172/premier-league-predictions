@@ -100,7 +100,35 @@ describe('football-data match mapping', () => {
       'PL'
     );
 
-    expect(match).toMatchObject({ status: 'finished', homeScore: 0, awayScore: 0 });
+    expect(match).toMatchObject({
+      status: 'finished', homeScore: 0, awayScore: 0, halftimeHome: 0, halftimeAway: 0
+    });
+  });
+
+  it('retains the halftime split independently of regulation full time', () => {
+    const line = mapRawMatch(rawMatch({
+      status: 'FINISHED',
+      score: { duration: 'REGULAR', fullTime: { home: 2, away: 3 }, halfTime: { home: 1, away: 0 } },
+    }), 'PL');
+    expect(line).toMatchObject({ homeScore: 2, awayScore: 3, halftimeHome: 1, halftimeAway: 0 });
+  });
+
+  it.each([
+    ['FINISHED', 'REGULAR', undefined],
+    ['FINISHED', 'REGULAR', { home: 0, away: null }],
+    ['FINISHED', 'REGULAR', { home: -1, away: 0 }],
+    ['FINISHED', 'REGULAR', { home: 0.5, away: 0 }],
+    ['FINISHED', 'REGULAR', { home: 3, away: 0 }],
+    ['FINISHED', 'EXTRA_TIME', { home: 0, away: 0 }],
+    ['FINISHED', 'PENALTY_SHOOTOUT', { home: 0, away: 0 }],
+    ['AWARDED', 'REGULAR', { home: 0, away: 0 }],
+    ['PAUSED', 'REGULAR', { home: 0, away: 0 }],
+  ])('withholds unusable split for %s %s %j', (status, duration, halfTime) => {
+    const line = mapRawMatch(rawMatch({
+      status,
+      score: { duration, fullTime: { home: 2, away: 1 }, halfTime },
+    }), 'PL');
+    expect(line).toMatchObject({ homeScore: 2, awayScore: 1, halftimeHome: null, halftimeAway: null });
   });
 
   it('reports a null matchday so cup ties can be filtered out', () => {

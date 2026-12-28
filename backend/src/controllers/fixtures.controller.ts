@@ -1,3 +1,5 @@
+import { markSettled } from '../services/bonuses/settlement';
+import { halftimePatch } from './halftime';
 /* filepath: backend/src/controllers/fixtures.controller.ts */
 import { Request, Response } from "express";
 import { Fixture, FixtureStatus } from "../models/Fixture";
@@ -5,12 +7,12 @@ import { Team } from "../models/Team";
 import { col, fn, Op } from "sequelize";
 import { Prediction } from "../models/Prediction";
 import { headToHeadForGameweek } from "../services/football/h2h.service";
-import sequelize from "sequelize";
+import { sequelize } from "../config/sequelize";
 
 // UPCOMING → LIVE when kickoff time arrives and no scores yet
 function needsLive(fx: Fixture): boolean {
   return (
-    fx.status === FixtureStatus.UPCOMING &&
+    !fx.bonusDeferred && fx.status === FixtureStatus.UPCOMING &&
     new Date() >= new Date(fx.matchDate) &&
     fx.homeScore == null &&
     fx.awayScore == null
@@ -408,12 +410,15 @@ export class FixturesController {
           .status(404)
           .json({ success: false, message: "Fixture not found" });
 
-      const updateData: any = {};
+      const split = halftimePatch(fixture, req.body);
+      if (!split) return res.status(400).json({ success: false, message: 'Invalid halftime score' });
+      const updateData: any = { ...split };
       if (homeTeamId) updateData.homeTeamId = homeTeamId;
       if (awayTeamId) updateData.awayTeamId = awayTeamId;
       if (matchDate) {
         const fixtureMatchDate = new Date(matchDate);
         updateData.matchDate = fixtureMatchDate;
+        updateData.bonusDeferred = false;
         updateData.deadline = fixtureMatchDate;
       }
       if (gameweek) updateData.gameweek = gameweek;
@@ -437,18 +442,23 @@ export class FixturesController {
         }
       }
 
+      const previousVersion = fixture.scoringVersion;
       await fixture.update(updateData);
 
-      // Recalc if finished
+      // Reassigning an already scored fixture can change its rules without a score edit.
       if (
-        updateData.status === FixtureStatus.FINISHED &&
-        updateData.homeScore !== undefined &&
-        updateData.awayScore !== undefined
+        fixture.status === FixtureStatus.FINISHED &&
+        (previousVersion !== fixture.scoringVersion || updateData.halftimeHome !== undefined ||
+          (updateData.homeScore !== undefined && updateData.awayScore !== undefined))
       ) {
         const predictions = await Prediction.findAll({
           where: { fixtureId: id },
         });
         for (const p of predictions) await p.calculateAndUpdatePoints();
+        if (fixture.homeScore != null && fixture.awayScore != null) {
+          await markSettled(fixture.id, fixture.homeScore, fixture.awayScore,
+            fixture.halftimeHome, fixture.halftimeAway);
+        }
       }
 
       const updatedFixture = await Fixture.findByPk(id, {
@@ -504,7 +514,11 @@ export class FixturesController {
         return res
           .status(404)
           .json({ success: false, message: "Fixture not found" });
-      await fixture.destroy();
+      await sequelize.transaction(async transaction => {
+        await fixture.destroy({ transaction });
+        // Removing the last open match can close a week without a result update.
+        await sequelize.query('SELECT capture_settled_ranks()', { transaction });
+      });
       return res
         .status(200)
         .json({ success: true, message: "Fixture deleted successfully" });

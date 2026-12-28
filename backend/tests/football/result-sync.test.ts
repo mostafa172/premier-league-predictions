@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderMatch } from '../../src/integrations/football/provider.types';
+import { markSettled } from '../../src/services/bonuses/settlement';
+
+vi.mock('../../src/services/bonuses/settlement', () => ({ markSettled: vi.fn() }));
 
 const mocks = vi.hoisted(() => ({
   store: {
@@ -27,6 +30,13 @@ vi.mock('../../src/models/Fixture', () => {
         return mocks.store.verificationCandidates;
       }
       return mocks.store.candidates;
+    }
+    static async update(values: any, { where }: any) {
+      const row = mocks.store.candidates.find(r => r.id === where.id && r.halftimeHome == null &&
+        r.homeScore === where.homeScore && r.awayScore === where.awayScore);
+      if (!row) return [0, []];
+      await row.update(values);
+      return [1, [row]];
     }
     static async findOne() {
       return null;
@@ -59,6 +69,7 @@ import {
   applyVerifiedMatchResult,
   promoteKickedOffFixtures,
   syncResultVerification,
+  syncReconcile,
   syncResults,
 } from '../../src/services/football/result-sync.service';
 import { createReport } from '../../src/services/football/sync-report';
@@ -119,6 +130,7 @@ const options = {
 };
 
 beforeEach(() => {
+  vi.mocked(markSettled).mockClear();
   mocks.store.candidates = [];
   mocks.store.kickedOff = [];
   mocks.store.verificationCandidates = [];
@@ -142,6 +154,19 @@ describe('recording a final result', () => {
     });
     expect(predictions.every((row) => row.scored)).toBe(true);
     expect(result.predictionsScored).toBe(2);
+    expect(markSettled).toHaveBeenCalledWith(fixture.id, 2, 1, null, null);
+  });
+
+  it('keeps a partial settlement pending for retry', async () => {
+    const fixture = fixtureRow();
+    mocks.store.predictions = [prediction(), {
+      id: 42, calculateAndUpdatePoints: vi.fn().mockRejectedValue(new Error('write failed')),
+    }];
+    const result = report();
+    await applyMatchResult(fixture as never, match(), result, options);
+    expect(result.predictionsScored).toBe(1);
+    expect(result.scoringIncomplete).toBe(true);
+    expect(markSettled).not.toHaveBeenCalled();
   });
 
   it('drops the pairing head to head cache at full time', async () => {
@@ -255,9 +280,28 @@ describe('recording a final result', () => {
       { dryRun: false }
     );
 
-    expect(fixture.updates[0]).toMatchObject({ status: 'upcoming' });
+    expect(fixture.updates[0]).toMatchObject({ status: 'upcoming', bonusDeferred: true });
     expect(fixture.homeScore).toBeNull();
     expect(result.warnings.join(' ')).toContain('postponed');
+  });
+
+  it('defers a cancellation before kickoff and restores the rescheduled deadline', async () => {
+    const fixture = fixtureRow({ status: 'upcoming' });
+    await applyMatchResult(fixture as never, match({ status: 'cancelled' }), report(), options);
+    expect(fixture.updates[0]).toMatchObject({ bonusDeferred: true });
+    const kickoff = new Date('2026-10-10T12:00:00Z');
+    await applyMatchResult(fixture as never, match({ status: 'upcoming', kickoff }), report(), options);
+    expect(fixture.updates[1]).toMatchObject({ bonusDeferred: false, deadline: kickoff, matchDate: kickoff });
+    expect(markSettled).not.toHaveBeenCalled();
+  });
+
+  it('waits for a rearranged fixture whose final score is missing', async () => {
+    const fixture = fixtureRow({ status: 'upcoming', bonusDeferred: true });
+    const result = report();
+    await applyMatchResult(fixture as never, match({ homeScore: null, awayScore: null }), result, options);
+    expect(fixture.updates[0]).toMatchObject({ bonusDeferred: false, status: 'live' });
+    expect(result.warnings.join(' ')).toContain('no score yet');
+    expect(markSettled).not.toHaveBeenCalled();
   });
 });
 
@@ -338,7 +382,7 @@ describe('results poller gating', () => {
       fixtureRow({ id: 2, externalId: 2, matchDate: new Date('2026-09-18T21:00:00Z') }),
       fixtureRow({ id: 3, externalId: 3 }),
     ];
-    const listMatches = vi.fn(async () => []);
+    const listMatches = vi.fn(async (_query: { dateFrom: Date; dateTo: Date }) => []);
     const result = report();
 
     await syncResults(
@@ -349,7 +393,7 @@ describe('results poller gating', () => {
     );
 
     expect(listMatches).toHaveBeenCalledTimes(1);
-    const query = listMatches.mock.calls[0][0] as any;
+    const query = listMatches.mock.calls[0][0];
     expect(query.dateFrom.toISOString()).toBe('2026-09-18T00:00:00.000Z');
     expect(query.dateTo.toISOString()).toBe('2026-09-19T00:00:00.000Z');
   });
@@ -411,6 +455,7 @@ describe('delayed final-score verification', () => {
     expect(mocks.store.predictions.every((row) => row.scored)).toBe(true);
     expect(result.predictionsScored).toBe(2);
     expect(result.warnings.join(' ')).toContain('corrected 2-0 to 2-1');
+    expect(markSettled).toHaveBeenCalledWith(fixture.id, 2, 1, null, null);
   });
 
   it('leaves verification pending when the provider no longer says final', async () => {
@@ -457,5 +502,62 @@ describe('delayed final-score verification', () => {
     );
 
     expect(listMatches).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('halftime result handling', () => {
+  it('stores the split on the final result write and passes it to settlement', async () => {
+    const row = fixtureRow({ gameweek: 19 });
+    await applyMatchResult(row as never, match({ halftimeHome: 0, halftimeAway: 1 }), report(), options);
+    expect(row.updates).toHaveLength(1);
+    expect(row.updates[0]).toMatchObject({ homeScore: 2, awayScore: 1, halftimeHome: 0, halftimeAway: 1 });
+    expect(markSettled).toHaveBeenCalledWith(row.id, 2, 1, 0, 1);
+  });
+
+  it.each([5, 19])('rechecks an unchanged final score with a corrected split in GW%d', async gameweek => {
+    const row = fixtureRow({
+      gameweek, status: 'finished', homeScore: 2, awayScore: 1, halftimeHome: 1, halftimeAway: 0,
+    });
+    mocks.store.predictions = [prediction()];
+    const log = report();
+    await applyVerifiedMatchResult(row as never, match({ halftimeHome: 0, halftimeAway: 0 }), log, options);
+    expect(row).toMatchObject({ halftimeHome: 0, halftimeAway: 0 });
+    expect(log.warnings.join(' ')).toContain('halftime updated to 0-0');
+    expect(mocks.store.predictions[0].scored).toBe(gameweek >= 19);
+    if (gameweek >= 19) expect(markSettled).toHaveBeenCalledWith(row.id, 2, 1, 0, 0);
+  });
+
+  it.each([0, 1, 2])('keeps a known split only when compatible with corrected home score %d', async homeScore => {
+    const row = fixtureRow({
+      gameweek: 20, status: 'finished', homeScore: 2, awayScore: 1, halftimeHome: 1, halftimeAway: 0,
+    });
+    await applyVerifiedMatchResult(row as never, match({ homeScore }), report(), options);
+    expect(row).toMatchObject(homeScore === 0
+      ? { halftimeHome: null, halftimeAway: null }
+      : { halftimeHome: 1, halftimeAway: 0 });
+    if (homeScore === 2) expect(markSettled).not.toHaveBeenCalled();
+  });
+
+  it('reuses a single reconcile request for halftime retries and late finishes', async () => {
+    const pending = (externalId: number) => fixtureRow({
+      id: externalId, gameweek: 20, externalId, status: 'finished', homeScore: 2, awayScore: 1,
+      halftimePending: true, resultVerifiedAt: new Date(),
+    });
+    const rows = [pending(1), pending(2), pending(3), fixtureRow({ externalId: 4 })];
+    mocks.store.candidates = rows;
+    const listMatches = vi.fn(async () => [
+      match({ externalId: 1, halftimeHome: 0, halftimeAway: 0 }),
+      match({ externalId: 2 }),
+      match({ externalId: 3, homeScore: 3, halftimeHome: 0, halftimeAway: 1 }),
+      match({ externalId: 4 }),
+    ]);
+    await syncReconcile({ name: 'football-data', requestCount: 1, listMatches } as never, 'PL', report(),
+      { ...options, lookbackHours: 48 });
+    expect(listMatches).toHaveBeenCalledTimes(1);
+    expect(rows[0]).toMatchObject({ halftimeHome: 0, halftimeAway: 0 });
+    expect(rows[1].updates).toHaveLength(0);
+    expect(rows[2].updates).toHaveLength(0);
+    expect(rows[3].status).toBe('finished');
+    expect(markSettled).toHaveBeenCalledWith(1, 2, 1, 0, 0);
   });
 });

@@ -1,7 +1,15 @@
 /* filepath: backend/src/models/Prediction.ts */
 import { DataTypes, Model, Optional } from "sequelize";
 import { sequelize } from "../config/sequelize";
-import { FixtureStatus } from "./Fixture"; // Import enum
+import { FixtureStatus } from "./Fixture";
+import { type BonusChoice, matchesBonus } from "../services/bonuses/choices";
+import { matchPoints, versionForGameweek } from "../services/scoring";
+
+export const SPECIALS = [
+  "triple", "twin_double", "sniper", "precision",
+  "second_chance", "bonus_boost",
+] as const;
+export type Special = typeof SPECIALS[number];
 
 interface PredictionAttributes {
   id: number;
@@ -10,6 +18,12 @@ interface PredictionAttributes {
   predictedHomeScore: number;
   predictedAwayScore: number;
   points: number;
+  bonusPick: BonusChoice["points"] | null;
+  bonusPoints: number;
+  special: Special | null;
+  backupHome: number | null;
+  backupAway: number | null;
+  secondBonusPick: BonusChoice["points"] | null;
   isDouble: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -18,7 +32,8 @@ interface PredictionAttributes {
 interface PredictionCreationAttributes
   extends Optional<
     PredictionAttributes,
-    "id" | "points" | "isDouble" | "createdAt" | "updatedAt"
+    "id" | "points" | "bonusPick" | "bonusPoints" | "isDouble" | "createdAt" | "updatedAt" |
+    "special" | "backupHome" | "backupAway" | "secondBonusPick"
   > {}
 
 export class Prediction
@@ -31,6 +46,12 @@ export class Prediction
   public predictedHomeScore!: number;
   public predictedAwayScore!: number;
   public points!: number;
+  public bonusPick!: PredictionAttributes["bonusPick"];
+  public bonusPoints!: number;
+  public special!: Special | null;
+  public backupHome!: number | null;
+  public backupAway!: number | null;
+  public secondBonusPick!: PredictionAttributes["secondBonusPick"];
   public isDouble!: boolean;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
@@ -39,7 +60,7 @@ export class Prediction
   public fixture?: any;
   public user?: any;
 
-  // Static method to calculate points for a single prediction
+  // Classic scoring API retained for GW1–18 regression checks.
   public static calculatePoints(
     predictedHome: number,
     predictedAway: number,
@@ -47,52 +68,56 @@ export class Prediction
     actualAway: number,
     isDouble: boolean = false
   ): number {
-    let points = 0;
+    return matchPoints("classic", predictedHome, predictedAway, actualHome, actualAway, isDouble);
+  }
 
-    const predictedDiff = predictedHome - predictedAway;
-    const actualDiff = actualHome - actualAway;
-
-    const predictedIsDraw = predictedHome === predictedAway;
-    const actualIsDraw = actualHome === actualAway;
-
-    // 1) Result
-    if (actualIsDraw && predictedIsDraw) {
-      points += 2; // draw correctly predicted
-    } else {
-      const predictedWinner =
-        predictedHome > predictedAway
-          ? "home"
-          : predictedHome < predictedAway
-          ? "away"
-          : "draw";
-      const actualWinner =
-        actualHome > actualAway
-          ? "home"
-          : actualHome < actualAway
-          ? "away"
-          : "draw";
-
-      if (predictedWinner !== "draw" && predictedWinner === actualWinner) {
-        points += 1; // correct winner (non-draw)
-      }
+  private scoreMatch(version: ReturnType<typeof versionForGameweek>, special: Special | null,
+                     home: number, away: number): number {
+    const base = (h: number, a: number) => matchPoints(version, h, a, home, away, false);
+    let best = base(this.predictedHomeScore, this.predictedAwayScore);
+    if (special === "second_chance" && this.backupHome != null && this.backupAway != null) {
+      best = Math.max(best, base(this.backupHome, this.backupAway));
     }
 
-    // 2) Goal difference
-    if (predictedDiff === actualDiff) {
-      points += 2;
+    const multiplier = special === "triple" ? 3 : (special === "twin_double" || this.isDouble ? 2 : 1);
+    const multiplied = best * multiplier;
+    if (special === "sniper" && home === this.predictedHomeScore && away === this.predictedAwayScore) {
+      return multiplied + 6;
     }
-
-    // 3) Exact score
-    if (predictedHome === actualHome && predictedAway === actualAway) {
-      points += 4;
+    if (special === "precision" && home - away === this.predictedHomeScore - this.predictedAwayScore) {
+      return multiplied + 4;
     }
+    return multiplied;
+  }
 
-    // Double
-    if (isDouble) {
-      points *= 2;
-    }
+  private scoreBonuses(choices: BonusChoice[], special: Special | null): number {
+    const { homeScore, awayScore, halftimeHome, halftimeAway } = this.fixture;
+    const reward = (pick: BonusChoice["points"] | null) => {
+      const choice = choices.find(c => c.points === pick);
+      return choice && matchesBonus(choice, homeScore, awayScore, halftimeHome, halftimeAway)
+        ? choice.points : 0;
+    };
+    const sum = reward(this.bonusPick) + (this.secondBonusPick === this.bonusPick ? 0 : reward(this.secondBonusPick));
+    return special === "bonus_boost" ? sum * 2 : sum;
+  }
 
-    return points;
+  // Both settlement paths must use the fixture's rules, even for late corrections.
+  private async settleFinishedFixture(): Promise<boolean> {
+    const fixture = this.fixture;
+    if (fixture?.status !== FixtureStatus.FINISHED ||
+        fixture.homeScore == null || fixture.awayScore == null) return false;
+
+    const version = fixture.scoringVersion ?? versionForGameweek(fixture.gameweek);
+    const eligible = version === "gw19" && !fixture.bonusDeferred;
+    const special = eligible ? this.special : null;
+    const scorePoints = this.scoreMatch(version, special, fixture.homeScore, fixture.awayScore);
+    const bonusPoints = eligible && fixture.bonusMenu
+      ? this.scoreBonuses(fixture.bonusMenu.choices, special)
+      : 0;
+    const points = scorePoints + bonusPoints;
+    if (this.points === points && (this.bonusPoints ?? 0) === bonusPoints) return false;
+    await this.update({ points, bonusPoints });
+    return true;
   }
 
   // Static method to recalculate all prediction points
@@ -109,7 +134,10 @@ export class Prediction
             where: {
               status: FixtureStatus.FINISHED, // Use enum instead of string
             },
-            attributes: ["id", "homeScore", "awayScore", "status"],
+            attributes: [
+              "id", "gameweek", "scoringVersion", "homeScore", "awayScore", "status",
+              "halftimeHome", "halftimeAway", "bonusMenu", "bonusDeferred",
+            ],
           },
         ],
       });
@@ -123,31 +151,8 @@ export class Prediction
       for (let i = 0; i < predictions.length; i += batchSize) {
         const batch = predictions.slice(i, i + batchSize);
 
-        const updatePromises = batch.map(async (prediction: any) => {
-          const fixture = prediction.fixture;
-
-          if (
-            fixture &&
-            fixture.homeScore !== null &&
-            fixture.awayScore !== null
-          ) {
-            const calculatedPoints = Prediction.calculatePoints(
-              prediction.predictedHomeScore,
-              prediction.predictedAwayScore,
-              fixture.homeScore,
-              fixture.awayScore,
-              prediction.isDouble
-            );
-
-            // Only update if points have changed
-            if (prediction.points !== calculatedPoints) {
-              await prediction.update({ points: calculatedPoints });
-              updatedCount++;
-            }
-          }
-        });
-
-        await Promise.all(updatePromises);
+        const changes = await Promise.all(batch.map(p => p.settleFinishedFixture()));
+        updatedCount += changes.filter(Boolean).length;
         console.log(
           `✅ Processed batch ${Math.floor(i / batchSize) + 1} of ${Math.ceil(
             predictions.length / batchSize
@@ -180,26 +185,7 @@ export class Prediction
         });
       }
 
-      const fixture = this.fixture;
-
-      if (
-        fixture &&
-        fixture.status === FixtureStatus.FINISHED && // Use enum
-        fixture.homeScore !== null &&
-        fixture.awayScore !== null
-      ) {
-        const calculatedPoints = Prediction.calculatePoints(
-          this.predictedHomeScore,
-          this.predictedAwayScore,
-          fixture.homeScore,
-          fixture.awayScore,
-          this.isDouble
-        );
-
-        if (this.points !== calculatedPoints) {
-          await this.update({ points: calculatedPoints });
-        }
-      }
+      await this.settleFinishedFixture();
     } catch (error) {
       console.error("Error calculating points for prediction:", error);
       throw error;
@@ -245,6 +231,46 @@ Prediction.init(
     points: {
       type: DataTypes.INTEGER,
       defaultValue: 0,
+    },
+    bonusPick: {
+      type: DataTypes.SMALLINT,
+      field: "bonus_pick",
+      allowNull: true,
+      defaultValue: null,
+      validate: { isIn: [[1, 2, 3]] },
+    },
+    bonusPoints: {
+      type: DataTypes.SMALLINT,
+      field: "bonus_points",
+      allowNull: false,
+      defaultValue: 0,
+    },
+    special: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+      defaultValue: null,
+      validate: { isIn: [[...SPECIALS]] },
+    },
+    backupHome: {
+      type: DataTypes.SMALLINT,
+      field: "backup_home",
+      allowNull: true,
+      defaultValue: null,
+      validate: { isInt: true, min: 0, max: 20 },
+    },
+    backupAway: {
+      type: DataTypes.SMALLINT,
+      field: "backup_away",
+      allowNull: true,
+      defaultValue: null,
+      validate: { isInt: true, min: 0, max: 20 },
+    },
+    secondBonusPick: {
+      type: DataTypes.SMALLINT,
+      field: "second_bonus_pick",
+      allowNull: true,
+      defaultValue: null,
+      validate: { isIn: [[1, 2, 3]] },
     },
     isDouble: {
       type: DataTypes.BOOLEAN,

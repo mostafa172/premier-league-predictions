@@ -31,7 +31,7 @@ const PROVIDER_TO_FIXTURE_STATUS: Record<
   upcoming: FixtureStatus.UPCOMING,
   live: FixtureStatus.LIVE,
   finished: FixtureStatus.FINISHED,
-  // We have no column for these, so they stay upcoming and raise a warning.
+  // Deferred fixtures keep the existing status enum and a separate flag.
   postponed: null,
   cancelled: null,
 };
@@ -48,6 +48,39 @@ export const isFrozen = (fixture: Fixture): boolean =>
   fixture.status === FixtureStatus.FINISHED &&
   fixture.homeScore != null &&
   fixture.awayScore != null;
+
+/** A schedule or hourly retry can fill a missing split, never overwrite
+ * a frozen final or a concurrent correction. The next publication pass
+ * settles pending awards even if this job stops after the write. */
+export async function fillMissingHalftime(
+  fixture: Fixture,
+  match: ProviderMatch,
+  report: SyncReport,
+  options: { dryRun: boolean }
+): Promise<Fixture | undefined> {
+  if ((fixture.competitionCode ?? 'PL') !== 'PL' || match.competitionCode !== 'PL' ||
+      match.status !== 'finished' || match.halftimeHome == null || match.halftimeAway == null ||
+      fixture.homeScore == null || fixture.awayScore == null ||
+      fixture.homeScore !== match.homeScore || fixture.awayScore !== match.awayScore) return;
+
+  const label = matchLabel(match);
+  if (options.dryRun) {
+    record(report, 'update', label, 'would fill missing halftime score');
+    return;
+  }
+  const [, [saved]] = await Fixture.update({
+    halftimeHome: match.halftimeHome, halftimeAway: match.halftimeAway,
+  }, {
+    where: {
+      id: fixture.id, status: FixtureStatus.FINISHED, externalId: match.externalId,
+      syncSource: fixture.syncSource, homeScore: fixture.homeScore, awayScore: fixture.awayScore,
+      halftimeHome: { [Op.is]: null },
+    },
+    returning: true,
+  });
+  if (saved) record(report, 'update', label, 'filled missing halftime score');
+  return saved;
+}
 
 /** Formats a kickoff for change logs without dragging in a date library. */
 const fmt = (date: Date): string => date.toISOString().replace('.000Z', 'Z');
@@ -71,12 +104,55 @@ export const syncSchedule = async (
   });
   report.apiRequests = provider.requestCount;
 
+  // The schedule already contains the season's played games. Reuse these
+  // for historical forecasts and to recover missing splits beyond the
+  // reconcile window without creating fixtures or changing frozen scores.
+  if (competition === 'PL') {
+    const played = matches.filter(m => m.competitionCode === competition &&
+      m.status === 'finished' && m.halftimeHome != null && m.halftimeAway != null);
+    if (played.length) {
+      const byId = new Map(played.map(m => [m.externalId, m]));
+      const missing = await Fixture.findAll({
+        where: {
+          syncSource: provider.name,
+          externalId: { [Op.in]: [...byId.keys()] },
+          status: FixtureStatus.FINISHED,
+          halftimeHome: { [Op.is]: null },
+        },
+      });
+      for (const fixture of missing) {
+        const match = fixture.externalId != null && byId.get(fixture.externalId);
+        if (match) await fillMissingHalftime(fixture, match, report, options);
+      }
+    }
+  }
+
   const inWindow = matches.filter(
     (match) =>
       match.matchday != null &&
       match.matchday >= Math.max(anchor, MIN_GAMEWEEK) &&
       match.matchday <= lastGameweek
   );
+
+  // A rearranged match may keep its old matchday. Reuse the full schedule
+  // response for known fixtures without importing previous rounds.
+  const earlier = matches.filter(match => match.matchday != null && match.matchday < anchor);
+  if (earlier.length) {
+    const known = await Fixture.findAll({
+      where: {
+        syncSource: provider.name,
+        externalId: { [Op.in]: earlier.map(match => match.externalId) },
+        status: { [Op.ne]: FixtureStatus.FINISHED },
+      },
+    });
+    const byId = new Map(earlier.map(match => [match.externalId, match]));
+    for (const fixture of known) {
+      const match = fixture.externalId != null && byId.get(fixture.externalId);
+      if (match && (fixture.bonusDeferred || isDeferred(match))) {
+        await updateFixture(match, provider.name, fixture, report, options);
+      }
+    }
+  }
 
   const skippedCup = matches.filter((match) => match.matchday == null).length;
   if (skippedCup > 0) {
@@ -103,7 +179,7 @@ export const syncSchedule = async (
 
 const currentLocalGameweek = async (): Promise<number> => {
   const unfinished = await Fixture.findOne({
-    where: { status: { [Op.ne]: FixtureStatus.FINISHED } },
+    where: { status: { [Op.ne]: FixtureStatus.FINISHED }, bonusDeferred: false },
     order: [['gameweek', 'ASC']],
   });
   if (unfinished) return unfinished.gameweek;
@@ -121,11 +197,14 @@ const syncMatch = async (
   anchor: number
 ): Promise<void> => {
   const label = matchLabel(match);
-  const gameweek = match.matchday as number;
-
   if (match.status === 'cancelled') {
-    warn(report, `${label} is cancelled at the provider; left for you to handle.`);
-    record(report, 'skip', label, 'cancelled at provider');
+    const owned = await Fixture.findOne({ where: { syncSource: source, externalId: match.externalId } });
+    if (owned && !isFrozen(owned)) {
+      await updateFixture(match, source, owned, report, options);
+    } else {
+      warn(report, `${label} is cancelled at the provider.`);
+      record(report, 'skip', label, 'cancelled at provider');
+    }
     return;
   }
 
@@ -165,7 +244,7 @@ const syncMatch = async (
     return;
   }
 
-  if (existing.gameweek < anchor) {
+  if (existing.gameweek < anchor && !existing.bonusDeferred && !isDeferred(match)) {
     record(
       report,
       'skip',
@@ -206,6 +285,9 @@ const findLocalFixture = async (
   );
 };
 
+const isDeferred = (match: ProviderMatch) =>
+  match.status === 'postponed' || match.status === 'cancelled';
+
 const createFixture = async (
   match: ProviderMatch,
   source: string,
@@ -237,17 +319,20 @@ const createFixture = async (
     return;
   }
 
-  // A brand new row has no history to protect, so we take the provider's
-  // status and score verbatim. Later updates are far more conservative.
+  // A running score is never a final result, even for a newly imported row.
   await Fixture.create({
     homeTeamId,
     awayTeamId,
     matchDate: match.kickoff,
     deadline: match.kickoff,
     gameweek: match.matchday as number,
+    bonusDeferred: isDeferred(match),
     status,
-    homeScore: status === FixtureStatus.UPCOMING ? undefined : match.homeScore ?? undefined,
-    awayScore: status === FixtureStatus.UPCOMING ? undefined : match.awayScore ?? undefined,
+    homeScore: status === FixtureStatus.FINISHED ? match.homeScore ?? undefined : undefined,
+    awayScore: status === FixtureStatus.FINISHED ? match.awayScore ?? undefined : undefined,
+    halftimeHome: status === FixtureStatus.FINISHED ? match.halftimeHome : undefined,
+    halftimeAway: status === FixtureStatus.FINISHED ? match.halftimeAway : undefined,
+    competitionCode: match.competitionCode,
     externalId: match.externalId,
     syncSource: source,
     lastSyncedAt: new Date(),
@@ -272,25 +357,31 @@ const updateFixture = async (
   const changes: string[] = [];
   const patch: Record<string, unknown> = {};
 
-  if (fixture.matchDate.getTime() !== match.kickoff.getTime()) {
+  const deferred = isDeferred(match);
+  if (deferred) warn(report, `${label} is ${match.status} at the provider.`);
+  if (Boolean(fixture.bonusDeferred) !== deferred ||
+      (deferred && fixture.status === FixtureStatus.LIVE)) {
+    changes.push(deferred ? 'fixture deferred' : 'fixture restored');
+    patch.bonusDeferred = deferred;
+    if (deferred) patch.status = FixtureStatus.UPCOMING;
+  }
+
+  if (!deferred && fixture.matchDate.getTime() !== match.kickoff.getTime()) {
     changes.push(`kickoff ${fmt(fixture.matchDate)} -> ${fmt(match.kickoff)}`);
     // The deadline follows the kickoff by design.
     patch.matchDate = match.kickoff;
     patch.deadline = match.kickoff;
   }
 
-  if (fixture.gameweek !== match.matchday) {
+  if (!deferred && fixture.gameweek !== match.matchday) {
     changes.push(`gameweek ${fixture.gameweek} -> ${match.matchday}`);
     patch.gameweek = match.matchday;
-  }
-
-  if (match.status === 'postponed') {
-    warn(report, `${label} is postponed at the provider; date left as is.`);
   }
 
   if (adopting) {
     patch.externalId = match.externalId;
     patch.syncSource = source;
+    patch.competitionCode = match.competitionCode;
   }
 
   if (!adopting && changes.length === 0) {

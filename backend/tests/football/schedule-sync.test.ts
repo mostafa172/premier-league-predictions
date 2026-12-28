@@ -26,6 +26,13 @@ vi.mock('../../src/models/Fixture', () => {
 
     static async findAll(query: any) {
       const where = query?.where ?? {};
+      if (where.halftimeHome && where.status === 'finished') {
+        return mocks.store.rows.filter(row => row.syncSource === where.syncSource &&
+          row.status === 'finished' && row.halftimeHome == null);
+      }
+      if (where.syncSource && typeof where.externalId === 'object') {
+        return mocks.store.rows.filter(row => row.syncSource === where.syncSource && row.status !== 'finished');
+      }
       if ('homeTeamId' in where) {
         return mocks.store.rows.filter(
           (row) =>
@@ -40,6 +47,14 @@ vi.mock('../../src/models/Fixture', () => {
     static async create(values: any) {
       mocks.store.created.push(values);
       return values;
+    }
+
+    static async update(values: any, { where }: any) {
+      const row = mocks.store.rows.find(r => r.id === where.id && r.halftimeHome == null &&
+        r.homeScore === where.homeScore && r.awayScore === where.awayScore);
+      if (!row) return [0, []];
+      await row.update(values);
+      return [1, [row]];
     }
   }
 
@@ -153,6 +168,34 @@ describe('schedule sync window', () => {
 });
 
 describe('schedule sync data safety', () => {
+  it('fills missing past splits from the same schedule only on matching owned results', async () => {
+    const row = (id: number, patch = {}) => fixtureRow({
+      id, externalId: id, syncSource: 'football-data', gameweek: 2, status: 'finished',
+      homeScore: 2, awayScore: 1, ...patch,
+    });
+    const rows = [row(1), row(2, { homeScore: 3 }), row(3, { halftimeHome: 1, halftimeAway: 1 }),
+      row(4, { syncSource: null }), row(5, { competitionCode: 'CL' })];
+    mocks.store.rows = rows;
+    const matches = rows.map(({ id }) => match({
+      externalId: id, status: 'finished', matchday: 2, homeScore: 2, awayScore: 1,
+      halftimeHome: 0, halftimeAway: 0,
+    }));
+    await run(matches, { dryRun: true });
+    expect(rows[0].updates).toHaveLength(0);
+    await run(matches);
+    await run(matches);
+    expect(rows[0].updates).toEqual([{ halftimeHome: 0, halftimeAway: 0 }]);
+    expect(rows.slice(1).every(r => !r.updates.length)).toBe(true);
+    expect(mocks.store.created).toHaveLength(0);
+  });
+
+  it('does not persist a running score on a newly discovered live match', async () => {
+    await run([match({ status: 'live', homeScore: 1, awayScore: 0, halftimeHome: 1, halftimeAway: 0 })]);
+    expect(mocks.store.created[0]).toMatchObject({
+      status: 'live', homeScore: undefined, awayScore: undefined, halftimeHome: undefined, halftimeAway: undefined,
+    });
+  });
+
   it('refuses to rewrite a fixture that already has a final score', async () => {
     mocks.store.rows = [
       fixtureRow({
@@ -182,7 +225,7 @@ describe('schedule sync data safety', () => {
   });
 
   it('imports played matches only when asked to backfill', async () => {
-    await run([match({ status: 'finished', homeScore: 3, awayScore: 0 })], {
+    await run([match({ status: 'finished', homeScore: 3, awayScore: 0, halftimeHome: 2, halftimeAway: 0 })], {
       backfillFinished: true,
     });
 
@@ -190,6 +233,8 @@ describe('schedule sync data safety', () => {
       status: 'finished',
       homeScore: 3,
       awayScore: 0,
+      halftimeHome: 2,
+      halftimeAway: 0,
     });
   });
 
@@ -210,6 +255,24 @@ describe('schedule sync data safety', () => {
 });
 
 describe('schedule sync updates', () => {
+  it('creates postponed fixtures with deferred bonuses', async () => {
+    await run([match({ status: 'postponed' })]);
+    expect(mocks.store.created[0]).toMatchObject({ status: 'upcoming', bonusDeferred: true });
+  });
+
+  it('excludes a cancelled fixture then restores it after the gameweek window moves on', async () => {
+    const row = fixtureRow({ externalId: 900001, syncSource: 'football-data' });
+    mocks.store.rows = [row];
+    await run([match({ status: 'cancelled' })], { dryRun: true });
+    expect(row.updates).toHaveLength(0);
+    await run([match({ status: 'cancelled' })]);
+    expect(row.updates[0]).toMatchObject({ bonusDeferred: true });
+    const kickoff = new Date('2026-11-02T18:00:00Z');
+    await run([match({ kickoff })], {}, 7);
+    expect(row.updates[1]).toMatchObject({ bonusDeferred: false, deadline: kickoff });
+    expect(mocks.store.created).toHaveLength(0);
+  });
+
   it('adopts a fixture entered by hand instead of duplicating it', async () => {
     mocks.store.rows = [
       fixtureRow({ id: 42, homeTeamId: 402, awayTeamId: 61, gameweek: 5 }),
