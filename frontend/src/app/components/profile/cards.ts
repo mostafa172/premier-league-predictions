@@ -91,13 +91,16 @@ export async function renderCard(kind:Card, name:string, data:Profile, summary:S
     g.restore();
   };
   const line=(y:number)=>{g.fillStyle='#36474b';g.fillRect(48,y,984,2)};
-  g.fillStyle='#101719';g.fillRect(0,0,c.width,c.height);
-  const pitch=g.createLinearGradient(0,0,1080,400);
+  // Keep the full summary on the pitch, up to the start of the table.
+  const headerHeight = player ? 505 : results ? 420 : 350;
+  const pitch=g.createLinearGradient(0,0,c.width,headerHeight);
   pitch.addColorStop(0,'#111a1c');pitch.addColorStop(1,'#10473e');
-  g.fillStyle=pitch;g.fillRect(0,0,1080,player?505:240);
-  g.save();g.beginPath();g.rect(0,0,1080,player?505:240);g.clip();g.translate(850,200);g.rotate(-.49);g.strokeStyle='#ffffff25';g.lineWidth=5;
+  g.fillStyle=pitch;g.fillRect(0,0,c.width,headerHeight);
+  g.save();g.translate(850,200);g.rotate(-.49);g.strokeStyle='#ffffff25';g.lineWidth=5;
   g.strokeRect(-310,-206,620,412);g.strokeRect(-310,-106,88,212);g.strokeRect(222,-106,88,212);
-  g.beginPath();g.moveTo(0,-206);g.lineTo(0,206);g.stroke();g.beginPath();g.arc(0,0,69,0,7);g.stroke();g.restore();
+  g.beginPath();g.moveTo(0,-206);g.lineTo(0,206);g.stroke();g.beginPath();g.arc(0,0,69,0,Math.PI*2);g.stroke();g.restore();
+  // Paint over every marking below the header, including on mobile canvas exports.
+  g.fillStyle='#101719';g.fillRect(0,headerHeight,c.width,c.height-headerHeight);
   pic('/assets/brand.png',80,68,64);text('PL Predictions',125,68,40);
   text(kind.toUpperCase(),1028,68,32,mint,'right');
   text(player?name:'Gameweek '+week,48,170,78);

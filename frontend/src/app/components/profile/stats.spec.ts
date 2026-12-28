@@ -39,6 +39,22 @@ describe('Profile records',()=>{
     expect(s.match.points).toBe(8);
     expect(s.cabinet[0].wins.length).toBe(1);
   });
+  it('keeps the pitch behind the summary and out of the table in exported PNGs', async () => {
+    for (const [kind, edge] of [['Predictions',350], ['Results',420], ['Player',505]] as const) {
+      const image = new Image();
+      image.src = await renderCard(kind,'Player',profile,stats(profile),19);
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const g = canvas.getContext('2d')!;
+      g.drawImage(image,0,0);
+      expect(g.getImageData(1000,edge-1,1,1).data[1]).withContext(kind).toBeGreaterThan(50);
+      // Skip the two-pixel divider under the Predictions summary.
+      const strip = g.getImageData(0,edge+2,image.width,4).data;
+      expect(strip.every((value,i) => value === [16,23,25,255][i%4])).withContext(kind).toBeTrue();
+    }
+  });
   it('exports all three PNGs and keeps both picks and a compact special label',async()=>{
     const text=spyOn(CanvasRenderingContext2D.prototype,'fillText').and.callThrough();
     const data={...profile,picks:[{...saved,special:'sniper' as const,doubled:true}]};
