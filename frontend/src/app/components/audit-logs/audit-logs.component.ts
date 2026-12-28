@@ -6,6 +6,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
+import { BonusChoice } from '../../models/fixture.model';
+import { bonusLabel } from '../../models/bonus-label';
+
 interface AuditEvent {
   id: string;
   occurredAt: string;
@@ -16,7 +19,7 @@ interface AuditEvent {
   outcome: string;
   status: number | null;
   durationMs: number | null;
-  details: Record<string, string | number | boolean>;
+  details: Record<string, string | number | boolean | BonusChoice[]>;
 }
 
 @Component({
@@ -26,6 +29,12 @@ interface AuditEvent {
   styleUrls: ['./audit-logs.component.scss']
 })
 export class AuditLogsComponent implements OnInit {
+  detail(row: AuditEvent, value: AuditEvent['details'][string]) {
+    if (!Array.isArray(value)) return value;
+    const match = {homeTeam:{name:String(row.details['home'])}, awayTeam:{name:String(row.details['away'])}};
+    return value.map(choice => '+' + choice.points + ' ' + bonusLabel(choice, match)).join(' · ');
+  }
+
   rows: AuditEvent[] = [];
   filters = this.emptyFilters();
   private applied: Record<string, string> = {};
@@ -58,7 +67,15 @@ export class AuditLogsComponent implements OnInit {
       this.rows = [];
       this.next = null;
       this.applied = {};
-      const { since, until } = this.filters;
+      const { since, until, actor, requestId } = this.filters;
+      if (actor.trim() && (!/^[1-9]\d*$/.test(actor.trim()) || Number(actor) > 2147483647)) {
+        this.error = 'Enter a positive numeric user ID.';
+        return;
+      }
+      if (requestId.trim() && !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId.trim())) {
+        this.error = 'Copy the full request ID from an audit event.';
+        return;
+      }
       if (since && until && since >= until) {
         this.error = 'Choose an end time after the start time.';
         return;

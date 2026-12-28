@@ -1,0 +1,114 @@
+@let score = calculation;
+<div class="scroll" #scroll>
+  <div class="row">
+    <h2>Match scores</h2>
+    <button type="button" class="reset" (click)="reset()">Reset</button>
+  </div>
+  <section class="panel">
+    <div class="scores">
+      <span></span><small>Team A</small><small>Team B</small>
+      @for (row of rows; track row.key) {
+        @if (row.key !== 'backup' || special === 'second_chance') {
+          @if (row.key === 'result') { <div class="rule"></div> }
+          <span>{{ row.label }}</span>
+          @for (side of [0, 1]; track side) {
+            <label>
+              <select #goal [attr.aria-label]="row.label + (side ? ' Team B' : ' Team A')"
+                (change)="this[row.key][side] = +goal.value">
+                @for (n of goals; track n) {
+                  <option [selected]="this[row.key][side] === n">{{ n }}</option>
+                }
+              </select>
+              <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            </label>
+          }
+        }
+      }
+    </div>
+    @if (special === 'second_chance') {
+      <p>
+        @if (score.hint) { Pick two different scores. }
+        @else {
+          First {{ score.first.points }} pts · Backup {{ score.backup.points }} pts.
+          {{ score.best === score.backup ? 'Backup' : 'First pick' }} counts.
+        }
+      </p>
+    }
+    <label class="row double">
+      {{ special === 'triple' ? 'Triple replaces 2×' : special === 'twin_double' ? 'Twin Double · 2×' : 'Weekly double · 2×' }}
+      <input type="checkbox" role="switch" [checked]="double || score.fixed" [disabled]="score.fixed" (change)="double = !double" />
+    </label>
+  </section>
+
+  @if (!classic) {
+    <section class="panel">
+      <details #powers [class]="special || ''" [open]="specialOpen" (toggle)="specialOpen = powers.open">
+        <summary>
+          <i class="fas fa-bolt" aria-hidden="true"></i> Special
+          <small [class.accent]="special">{{ special ? names[special] : 'None' }}</small>
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </summary>
+        <div class="grid">
+          @for (id of specials; track id) {
+            <button type="button" [class]="id" [attr.aria-pressed]="special === id"
+              (click)="choose(id); reveal(scroll, bonusPanel)">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="info[id].icon"/></svg>
+              {{ names[id] }}
+            </button>
+          }
+        </div>
+        @if (special) {
+          <p class="explanation">{{ info[special].description }}</p>
+          <button type="button" class="remove" (click)="choose(special)">Remove special</button>
+        }
+      </details>
+      <details [attr.data-bonus-tier]="bonuses.length === 1 ? bonuses[0] : null" #bonusPanel [open]="bonusOpen" (toggle)="bonusOpen = bonusPanel.open">
+        <summary>
+          <i class="fas fa-angle-double-up" aria-hidden="true"></i> Bonus picks
+          <small [class.accent]="bonuses.length">
+            @if (bonuses.length) {
+              +{{ score.bonus }} {{ score.bonus === 1 ? "pt" : "pts" }} · {{ bonuses.length }}/2
+            } @else { {{ special === 'bonus_boost' ? 'Choose' : 'None' }} }
+          </small>
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </summary>
+        <p>{{ special === 'bonus_boost' ? 'Double one or two bonuses.' : 'Pick up to two or skip. Tap again to remove.' }}</p>
+        @for (option of options; track option.tier) {
+          <button type="button" class="row option" [attr.data-bonus-tier]="option.tier" [attr.aria-pressed]="bonuses.includes(option.tier)"
+            [disabled]="bonuses.length === 2 && !bonuses.includes(option.tier)" (click)="toggleBonus(option.tier)">
+            @if (bonuses.includes(option.tier)) { <i class="fas fa-check" aria-hidden="true"></i> }
+            <span>{{ option.label }}<small>{{ option.hit(result) ? 'Hit' : 'Miss' }}</small></span>
+            <b>+{{ option.tier * (special === 'bonus_boost' ? 2 : 1) }}</b>
+          </button>
+        }
+      </details>
+    </section>
+  }
+
+  <details class="math" #math [open]="mathOpen" (toggle)="mathOpen = math.open">
+    <summary>Point breakdown</summary>
+    @for (line of score.best.lines; track line.label) {
+      <div class="row">{{ line.label }}<b>+{{ line.points }}</b></div>
+    }
+    <div class="row">Match points × {{ score.multiplier }}<b>{{ score.match }}</b></div>
+    @if (special === 'precision' || special === 'sniper') {
+      <div class="row">{{ names[special] }}<b>+{{ score.extra }}</b></div>
+    }
+    @if (!classic) { <div class="row">Bonus points<b>+{{ score.bonus }}</b></div> }
+    <div class="row">Total<b>{{ score.total ?? '—' }} pts</b></div>
+  </details>
+</div>
+<footer aria-live="polite" aria-atomic="true">
+  <div class="row">
+    <div>
+      <strong>Fixture total</strong>
+      @if (score.hint) { {{ score.hint }} }
+      @else {
+        {{ score.best.points }} × {{ score.multiplier }}
+        @if (score.extra) { + {{ score.extra }} special }
+        @if (score.bonus) { + {{ score.bonus }} bonus }
+      }
+    </div>
+    <b>{{ score.total ?? '—' }} <small>pts</small></b>
+  </div>
+</footer>

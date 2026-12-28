@@ -6,6 +6,13 @@ h2 { margin:0; font-size:1.15rem; overflow-wrap:anywhere; }
 .scoreline span { flex-direction:column; font-size:.85rem; }
 .match-slip { margin-top:.7rem; }
 .compare { width: 100%; margin-top: .6rem; }
+.trophies {
+  margin-top: .5rem;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  b { color: var(--text-primary); }
+  span { display: block; }
+}
 .totals, .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -33,4 +40,13 @@ h2 { margin:0; font-size:1.15rem; overflow-wrap:anywhere; }
   padding-top: .7rem;
   .pick { padding-inline: .3rem; flex-direction: column; justify-content: flex-start; }
   .pick > span { max-width: 100%; }
+}
+.pick-details {
+  display: grid;
+  width: 100%;
+  gap: .2rem;
+  margin-top: .15rem;
+  font-size: .75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }

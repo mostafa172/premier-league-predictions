@@ -1,8 +1,59 @@
 # Premier League Predictions
 
-Premier League prediction game with gameweek score picks, a double-points
-selection, global and private-league leaderboards, and admin-managed fixtures.
-Built with Angular, Express/TypeScript, and PostgreSQL.
+Predict Premier League scores with friends, choose a weekly double and follow
+the race in global standings and private leagues. The Angular web app works
+in a mobile browser or from a home screen shortcut. Express and TypeScript
+serve the API, with PostgreSQL storing fixtures, predictions and leagues.
+
+## How to play
+
+1. Open **Predictions**, enter scorelines and choose the match worth 2×.
+2. Save your changes. You can revisit unlocked fixtures during the week.
+3. Check **Fixtures** for results and **Standings** for weekly and overall
+   rankings. Open another player's row to compare revealed picks.
+4. Create or join a private league to follow friends. The rulebook explains
+   scoring and includes a calculator.
+
+## Gameweek 19 development status
+
+This checkout contains two scoring versions. GW1–18 retain classic scoring.
+From GW19 an exact score earns seven base points and a non-exact draw earns
+three. The assigned gameweek determines the rules, including after corrections.
+
+| Area | In this checkout | Next revision |
+| --- | --- | --- |
+| Bonuses | V3 menus, halftime settlement, ten picks per week, up to two per match and Bonus Expert | Bonus performance history |
+| Specials | Six specials, locking, refunds and Bonus Boost on both picks | Performance history |
+| Standings | Weekly and overall tables, comparisons, trophy points and rank snapshots | Profile history charts |
+| Account | Personal records, team insights, trophy cabinet, historical standings and share images | Release rehearsal |
+
+See the [roadmap](docs/roadmap.md)
+for thresholds and edge cases. This table describes the source tree. Verify
+the deployed revision separately.
+
+### Player profile
+
+Open **Account** on mobile or the username on desktop. Admins can also use
+the initials in the header. **All stats** filters results by scoring period.
+Open a crest to see its qualification rule and earned weeks. Use the share
+icon to preview your player card, results or saved predictions before saving
+a PNG or sharing through a supported device. Unsaved edits stay on the page.
+
+[Player metrics](docs/player-metrics.md) covers data sources, scoring, tie
+handling and export privacy. The GW19 release uses migrations 001–018.
+
+## Project guide
+
+| Path | Contents |
+| --- | --- |
+| [Frontend](frontend/src/app) | Angular pages, services, prediction drafts and rulebook |
+| [Backend](backend/src) | API routes, scoring, standings, audit events and football sync |
+| [Migrations](backend/database/migrations) | Ordered PostgreSQL schema changes |
+| [Product](PRODUCT.md) · [Design](DESIGN.md) · [Contributor guidance](AGENTS.md) | Product decisions, visual conventions and verification steps |
+
+For a quick start use [Docker](#local-development-with-docker). For separate
+processes use [native development](#native-development). Keep credentials in
+your local environment and demo accounts in a disposable local database.
 
 ## Local development with Docker
 
@@ -109,8 +160,7 @@ Fixtures, kickoff times and scores can be pulled from
 [football-data.org](https://www.football-data.org). Register for a free token
 and put it in `.env` as `FOOTBALL_API_KEY`.
 
-Four jobs share one provider adapter, so swapping data sources means writing a
-new adapter and nothing else:
+The following jobs share one provider adapter.
 
 | Job | What it does | When it runs |
 | --- | --- | --- |
@@ -121,7 +171,51 @@ new adapter and nothing else:
 | `reconcile` | Settles matches the results poller never saw finish, for instance while the app was down | Hourly |
 | `h2h` | Caches previous meetings for fixtures still open for predictions | Daily, and shortly after boot |
 
+### GW19 weekly saves
+
+Apply all pending migrations through 018 before starting the updated API. Migration 014 stops for
+review if existing weeks exceed the limit or contain Insurance or Twin Boost.
+It preserves prior single-pick awards and keeps the legacy fields inactive.
+
+Confirm picks in the drawer, then use **Save changes**. A swap saves both
+matches together. Locked picks count toward ten. Cancelled and postponed
+fixtures release their slots. A regular double or Triple affects match points
+only. Bonus Boost doubles each successful pick on one fixture.
+
+### Weekly trophies and ranking history
+
+Migration 015 derives weekly trophies from settled results. GW1–18 awards
+carry zero points. From GW19, all four trophies can add 12 points together.
+Use `weekly_scores.total_points` for tables. It already includes trophy points.
+Fixture scores remain separate. The [roadmap](docs/roadmap.md) lists thresholds
+and the rules for Second Chance, pending halftime data and corrections.
+
+Migration 016 records the first global table when a week closes. The signed-in
+player can request `GET /api/predictions/history` for original and revised ranks.
+Weeks that were complete before the migration are marked reconstructed with
+no original timestamp. A later score correction updates the revised table.
+
+Migration 017 refunds a standalone 2× immediately on postponement. Moving an
+unplayed fixture to another gameweek keeps the primary predicted score and
+releases the original week's allocations. The new week publishes its own menu.
+A kickoff change within the same week preserves picks unless postponed.
+Twin Double keeps its existing locked-leg rules.
+
+Run the SQL regressions from `backend` with psql connected to an empty,
+fully migrated disposable database. Each test rolls back its fixtures.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -f tests/sql/weekly-awards.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/sql/fixture-refunds.sql
+```
+
 ### Scores are only written at full time
+
+Migration 013 records a verified halftime split from final match responses.
+There is no dedicated halftime poll. Only linked Premier League fixtures
+can offer a half-based choice. If the split is missing, available points
+settle immediately and the affected bonus stays pending. Reconciliation
+and schedule sync can fill missing splits against a matching final result.
 
 A score in this app means the match is over, so nothing records a running
 score. That shapes the polling:
@@ -214,6 +308,13 @@ either way, which makes a dry run the safe way to see what a job would do.
 
 ## Deploying
 
+Before upgrading, pause writes and sync, verify the migration ledger and take
+a restorable backup. Each migration commits separately. If an upgrade stops,
+check the ledger and retry with a corrected pending migration. The old API
+rejects newer migration entries. To roll back, restore the matching database
+and API together, verify totals and reconcile any intervening writes before
+reopening traffic.
+
 The backend refuses to start while a migration is pending, so deploys must
 migrate before booting. `npm start` does exactly that:
 
@@ -233,11 +334,13 @@ cases without any thinking at deploy time:
 These scripts run the compiled output rather than `ts-node`, which lives in
 devDependencies and is not available on a production install.
 
-Two things to know about scheduled syncs in hosted environments. Instances
-that sleep when idle only run jobs while awake, so a free tier needs something
-pinging `/api/health` every few minutes for the results poller to fire on time;
-without it the hourly reconcile job catches up whenever the service next wakes.
-And `FOOTBALL_SYNC_ENABLED` should be true in exactly one environment per
+Production uses UptimeRobot to help keep the Render backend awake for scheduled
+football syncs. Use the [full production health URL](https://premier-league-predictions-kz0m.onrender.com/api/health)
+for the external monitor. In Render’s Health Check Path field, enter `/api/health`.
+The endpoint confirms the API responds. Check database connectivity and the
+last successful sync separately.
+
+Set `FOOTBALL_SYNC_ENABLED` to true in exactly one environment per
 database, since two schedulers on one database will contend for the same
 advisory lock and waste the rate limit.
 
@@ -314,3 +417,23 @@ scheduled jobs in both would spend a single rate limit budget twice.
 If your machine routes traffic through a TLS-inspecting proxy, containers need
 its root CA or every API call fails with `unable to get local issuer
 certificate`. Put the mount in a `compose.override.yaml`, which is gitignored.
+
+## Mobile browser checks
+
+From `frontend`, run `npm run test:mobile` for a WebKit startup check with
+three touch sessions. Use `npm run test:mobile -- chromium` for Chromium.
+This checks browser startup and touch input independently of the app.
+The runner looks for a local Playwright install or the Codex desktop runtime.
+For a standalone setup, install Playwright locally with
+`npm install --no-save --package-lock=false playwright` and install the matching
+browser with `npx playwright install webkit`.
+
+Use `withMobileBrowser` from `frontend/scripts/mobile-browser.cjs` for local
+mobile previews. Reuse the browser for each set of checks. On macOS, launch
+from a desktop terminal or an approved desktop session. The driver starts
+WebKit through its bundled wrapper so the correct frameworks load.
+Opening Playwright.app directly can cause a missing WebKit symbol at startup.
+
+### Admin bonus menus
+
+Migration 018 protects fixtures with saved bonuses and records the first pick going forward, even if later cleared. It cannot recover picks removed before migration. Under Admin → Bonus menus, review a replacement for one open fixture and confirm to publish. The server recalculates the preview, checks the deadline and saved picks again, and records the old and new choices in the audit log.

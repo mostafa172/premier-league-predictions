@@ -1,7 +1,9 @@
 import { Component, Input, OnInit, OnDestroy, Output, EventEmitter, OnChanges, SimpleChanges, HostListener } from '@angular/core';
 import { PredictionService } from '../../services/prediction.service';
 import { Subscription } from 'rxjs';
-import { Fixture } from '../../models/fixture.model';
+import { Special, specialNames } from "../special-inventory/special-inventory.component";
+import { awaitingHalftime, BonusPick, Fixture } from '../../models/fixture.model';
+import { trophyNames, WeeklyAward } from '../../models/trophies';
 
 interface User {
   id: number;
@@ -14,6 +16,13 @@ interface PickScore {
   predictedAwayScore: number;
   points: number;
   isDouble: boolean;
+  special?: Special | null;
+  backupHome?: number | null;
+  backupAway?: number | null;
+  bonusPick?: BonusPick | null;
+  secondBonusPick?: BonusPick | null;
+  bonusPoints?: number;
+
 }
 
 interface UserPredictionData {
@@ -23,6 +32,8 @@ interface UserPredictionData {
   predictions: PickScore[];
   viewerPredictions: PickScore[];
   viewerPoints: number;
+  awards?: WeeklyAward[];
+  viewerAwards?: WeeklyAward[];
   revealedFixtureIds: number[];
   totalPoints: number;
 }
@@ -33,6 +44,8 @@ interface UserPredictionData {
   styleUrls: ['./user-predictions-modal.component.scss']
 })
 export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChanges {
+  readonly awaitingHalftime = awaitingHalftime;
+  trophyLabel(id: WeeklyAward['trophy']) { return trophyNames[id]; }
   @Input() isOpen = false;
   @Input() currentGameweek = 1;
   @Input() selectedUser: Pick<User, "id" | "username"> | null = null;
@@ -121,7 +134,12 @@ export class UserPredictionsModalComponent implements OnInit, OnDestroy, OnChang
     return this.userPredictionData?.viewerPredictions?.find(p => p.fixtureId === id);
   }
 
+  specialLabel(special: Special) {
+    return specialNames[special];
+  }
+
   revealed(fixture: Fixture) {
+    if (fixture.bonusDeferred) return false;
     return this.userPredictionData?.revealedFixtureIds?.includes(fixture.id)
       ?? (fixture.status !== 'upcoming' || Date.parse(String(fixture.matchDate)) <= Date.now());
   }

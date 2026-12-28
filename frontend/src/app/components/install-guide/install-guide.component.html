@@ -5,8 +5,8 @@
       <span><strong>Add to Home Screen</strong>Open PL Predictions in one tap.</span>
       <i class="fas fa-chevron-right" aria-hidden="true"></i>
     </button>
-    <button type="button" class="close" aria-label="Dismiss Home Screen tip" (click)="showTip = false">
-      <i class="fas fa-xmark" aria-hidden="true"></i>
+    <button class="close-btn" type="button" aria-label="Dismiss Home Screen tip" (click)="showTip = false">
+      <i class="fas fa-times" aria-hidden="true"></i>
     </button>
   </aside>
 }
@@ -15,8 +15,8 @@
   <div (click)="$event.stopPropagation()">
     <header>
       <img src="/assets/app-180.png" alt="" width="52" height="52">
-      <button type="button" class="close" aria-label="Close installation guide" (click)="sheet.close()">
-        <i class="fas fa-xmark" aria-hidden="true"></i>
+      <button class="close-btn" type="button" aria-label="Close installation guide" (click)="sheet.close()">
+        <i class="fas fa-times" aria-hidden="true"></i>
       </button>
     </header>
     <h2 id="install-title">Add to Home Screen</h2>

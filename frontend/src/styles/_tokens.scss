@@ -99,3 +99,8 @@ html[data-theme="light"] {
   --info-color: #125a85;
   --shadow-color: rgb(21 38 58 / 8%);
 }
+
+[data-bonus-tier="1"] { --tone: var(--primary-color); }
+[data-bonus-tier="2"] { --tone: var(--warning-color); }
+[data-bonus-tier="3"] { --tone: #c7a6ff; }
+[data-theme="light"] [data-bonus-tier="3"] { --tone: #7145c1; }

@@ -1,0 +1,130 @@
+<dialog #sheet aria-labelledby="tour-title" (click)="$event.target === sheet ? sheet.close() : null">
+  <header>
+    <div class="row">
+      <img src="/assets/brand.png" width="28" height="28" alt="">
+      <strong>PL Predictions</strong>
+      <button type="button" (click)="toggleTheme.emit()" [attr.aria-label]="darkMode ? 'Switch to light mode' : 'Switch to dark mode'">
+        @if (darkMode) {
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/>
+            <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>
+          </svg>
+        } @else { <i class="fas fa-moon" aria-hidden="true"></i> }
+      </button>
+      <button type="button" class="skip" (click)="sheet.close()">Skip</button>
+    </div>
+    <div class="meter" aria-hidden="true">
+      @for (title of titles; track title) { <span [class.lit]="$index <= step"></span> }
+    </div>
+  </header>
+  <section #page tabindex="-1" autofocus aria-labelledby="tour-title">
+    <div class="eyebrow">Gameweek 19　 /　 {{ step + 1 }} of 5</div>
+    <h1 id="tour-title" aria-live="polite">{{ titles[step] }}</h1>
+    @let match = score;
+    @switch (step) {
+      @case (0) {
+        <p>From Gameweek 19, earn a point for each team’s goals you get right. Your points from GW1–18 stay as they are.</p>
+        <div class="field">
+          <small>Your pick</small>
+          <div class="scores">
+            @for (team of teams; track team; let i = $index) {
+              <label><small>{{ team }}</small>
+                <select #goalsPick [attr.aria-label]="team + ' prediction'" (change)="pick[i] = +goalsPick.value">
+                  @for (n of goals; track n) { <option [selected]="pick[i] === n">{{ n }}</option> }
+                </select>
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+              </label>
+              @if ($first) { <b>–</b> }
+            }
+          </div>
+          Final score　3 – 0
+        </div>
+        <div class="panel" aria-live="polite">
+          <div class="row"><h2>Your match points</h2><strong class="total">{{ match.points }} pts</strong></div>
+          @for (line of match.lines; track line.label) {
+            @if (line.points) { <div class="line">{{ line.label }}<b>+{{ line.points }}</b></div> }
+          }
+          <p>{{ match.exact ? 'Exact score! You earned all 7 match points.' : 'Try changing your pick to 3–0. An exact score earns 7 points.' }}</p>
+        </div>
+        <p>These examples won’t change your predictions.</p>
+      }
+      @case (1) {
+        <p>A correct outcome earns 1 point, including a draw. The right goal difference adds 2 more.</p>
+        <div class="field compare">
+          <div><small>Your pick</small>1 – 1</div><div><small>Final</small>2 – 2</div>
+        </div>
+        <h2>How many points did you earn?</h2>
+        <div class="answers">
+          @for (n of [2, 3, 4]; track n) {
+            <button type="button" class="answer" [attr.aria-pressed]="answer === n" (click)="answer = n">{{ n }} pts</button>
+          }
+        </div>
+        @if (answer) {
+          <div class="summary" role="status">
+            <b>{{ answer === 3 ? 'Exactly right!' : 'This one earns 3 points.' }}</b>
+            <p>Both goal differences are zero. You get 1 for the draw and 2 for the margin.</p>
+          </div>
+        }
+        <p>Calling the exact draw earns 7 points, just like an exact win.</p>
+      }
+      @case (2) {
+        <p>Each fixture offers the same three choices to everyone. Pick up to two per match and ten per gameweek. A miss costs nothing.</p>
+      }
+      @case (3) {
+        <p>Use up to one per gameweek. Each is yours to play once during GW19–38. Tap one to learn its rule.</p>
+        <div class="specials">
+          @for (id of specials; track id) {
+            <button type="button" class="special" [class]="id" [attr.aria-pressed]="selected === id" (click)="selected = id">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="info[id].icon"/></svg>
+              {{ names[id] }}
+            </button>
+          }
+        </div>
+        <div class="summary" [class]="selected" role="status">
+          <b>{{ names[selected] }}</b><p>{{ info[selected].description }}</p>
+        </div>
+        <p>Exploring a special here won’t use it in Predictions.</p>
+      }
+      @case (4) {
+        <p>Here’s your first pick with 2× applied. Bonuses stay separate.</p>
+      }
+    }
+    @if (step === 2 || step === 4) {
+      <div class="field compare">
+        <div><small>Your pick</small>{{ pick[0] }} – {{ pick[1] }}</div><div><small>Final</small>3 – 0</div>
+      </div>
+    }
+    @if (step === 2) {
+      <div class="choices">
+        @for (item of bonuses; track item.tier) {
+          <button type="button" class="choice" [attr.data-bonus-tier]="item.tier" [attr.aria-pressed]="picks.includes(item.tier)" [disabled]="picks.length === 2 && !picks.includes(item.tier)" (click)="toggle(item.tier)">
+            @if (picks.includes(item.tier)) { <i class="fas fa-check" aria-hidden="true"></i> }
+            <span>{{ item.label }}</span><b>+{{ item.tier }}</b>
+          </button>
+        }
+      </div>
+      <div class="summary" [attr.data-bonus-tier]="picks.length === 1 ? picks[0] : null" role="status">
+        <b>{{ !picks.length ? 'No bonus picked' : bonusPoints ? (picks.includes(3) ? 'One hit · +' : 'Hit · +') + bonusPoints + (bonusPoints === 1 ? ' bonus point' : ' bonus points') : 'Miss · 0 bonus points' }}</b>
+        <p>Bonuses count separately. Your weekly 2× doubles only match points.</p>
+      </div>
+    }
+    @if (step === 4) {
+      <div class="panel">
+        <div class="line">Match points <b>{{ match.points }}</b></div>
+        <div class="line">Weekly double <b>+{{ match.points }}</b></div>
+        <div class="line">Bonus points <b>+{{ bonusPoints }}</b></div>
+        <div class="row"><h2>Fixture total</h2><strong class="total">{{ 2 * match.points + bonusPoints }} pts</strong></div>
+      </div>
+      <button type="button" class="calculator" (click)="calculate()">Open in calculator</button>
+      <p>You can replay this tour anytime from Rules.</p>
+    }
+  </section>
+  <footer>
+    @if (step > 0) {
+      <button type="button" class="back" aria-label="Previous lesson" (click)="go(step - 1)"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+    }
+    <button type="button" class="next" (click)="go(step + 1)">
+      {{ actions[step] }} @if (step < 4) { <i class="fas fa-chevron-right" aria-hidden="true"></i> }
+    </button>
+  </footer>
+</dialog>

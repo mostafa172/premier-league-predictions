@@ -1,0 +1,115 @@
+<section class="app-page">
+  <a class="back-link" routerLink="/admin">← Admin</a>
+  <header><h1>Bonus menus</h1>
+    <select aria-label="Gameweek" [disabled]="busy" [(ngModel)]="week"
+      (change)="filter='All fixtures'; select(editable[0] || round[0])">
+      @for (w of weeks; track w) { <option [ngValue]="w">GW{{ w }}</option> }
+    </select>
+    <button class="btn btn-secondary" [disabled]="busy" (click)="load()">Refresh</button>
+  </header>
+  <nav>
+    <button [disabled]="busy" [class.on]="!log" (click)="log=false">Fixtures</button>
+    <a routerLink="/predictions">Player view ↗</a>
+    <button [disabled]="busy" [class.on]="log" (click)="log=true">Audit log</button>
+  </nav>
+  <p role="status" class="message">{{busy ? 'Working…' : message}}</p>
+  @if (log) {
+    <p>Latest 100 changes across all gameweeks</p>
+    @for (entry of history; track entry) {
+      <article class="card pad">
+        <h2>{{entry.details.home}} v {{entry.details.away}}</h2>
+        <p>GW{{entry.details.gameweek}} · {{entry.at | date:'medium'}} · Admin #{{entry.actor}}</p>
+        <div class="compare">
+          @for (list of [entry.details.before, entry.details.after]; track $index) {
+            <div class="box"><strong>{{$first ? 'Before' : 'After'}}</strong>
+              <ng-container *ngTemplateOutlet="choices; context: {items:list, match:{homeTeam:{name:entry.details.home},awayTeam:{name:entry.details.away}}}"/>
+            </div>
+          }
+        </div>
+      </article>
+    } @empty { <p>No published changes yet.</p> }
+  } @else {
+    <div class="layout" [class.detail]="detail">
+      <aside class="card">
+        <header class="pad"><strong>{{ filter === 'All fixtures' ? editable.length + ' editable' : visible.length + ' ' + filter.toLowerCase() }}</strong>
+          <select aria-label="Filter fixtures" [(ngModel)]="filter" [disabled]="busy" (change)="select(visible[0])">
+            @for (name of ['All fixtures','Editable','Protected','Changed']; track name) { <option>{{name}}</option> }
+          </select>
+        </header>
+        @for (f of visible; track f.id) {
+          <button class="fixture" [disabled]="busy" [attr.aria-pressed]="selected===f" (click)="select(f,true)">
+            <span>@for (team of [f.homeTeam,f.awayTeam]; track $index) {
+              <span class="team">@if(team.logoUrl){<img [src]="team.logoUrl" alt="">}{{team.name}}</span>
+            }</span>
+            <span class="right">{{f.matchDate | date:'EEE HH:mm'}}<br>
+              <b [class.locked]="f.reason">{{f.reason || (f.menu?.revision ? 'Updated' : 'Editable')}}</b>
+            </span>
+          </button>
+        } @empty { @if(!busy){ <p class="pad">No matching fixtures.</p> } }
+      </aside>
+      @if (selected; as f) {
+        <div class="review">
+          <button class="btn btn-secondary mobile" [disabled]="busy" (click)="select(f)">← All fixtures</button>
+          <article class="card">
+            <div class="banner">
+              <div class="match">
+                <strong>@if(f.homeTeam.logoUrl){<img [src]="f.homeTeam.logoUrl" alt="">}{{f.homeTeam.name}}</strong>
+                <span>v</span>
+                <strong>@if(f.awayTeam.logoUrl){<img [src]="f.awayTeam.logoUrl" alt="">}{{f.awayTeam.name}}</strong>
+              </div>
+              {{f.matchDate | date:'EEE d MMM · HH:mm'}}
+            </div>
+            <div class="pad">
+              @if (f.menu; as menu) {
+                @if (preview) {
+                  <h2>Review changes</h2>
+                  <p>Players still see the published menu until you confirm.</p>
+                  <div class="compare">
+                    <div class="box"><strong>Published</strong>
+                      <ng-container *ngTemplateOutlet="choices; context:{items:menu.choices,match:f}"/>
+                    </div>
+                    <div class="box tint"><strong>Preview</strong>
+                      <ng-container *ngTemplateOutlet="choices; context:{items:preview,match:f}"/>
+                    </div>
+                  </div>
+                  <footer>
+                    <button class="btn btn-secondary" [disabled]="busy" (click)="preview=undefined">Cancel</button>
+                    <button class="btn btn-secondary" [disabled]="busy" (click)="change()">Try another</button>
+                    <button #publishButton class="btn btn-primary" [disabled]="busy" (click)="confirm.showModal()">Publish…</button>
+                  </footer>
+                  <dialog #confirm (close)="publishButton.focus()" aria-labelledby="publish-title">
+                    <h2 id="publish-title">Publish for everyone?</h2>
+                    <p>{{f.homeTeam.name}} v {{f.awayTeam.name}} · GW{{week}}</p>
+                    <ng-container *ngTemplateOutlet="choices; context:{items:preview,match:f}"/>
+                    <p>This replaces all three choices for this fixture.</p>
+                    <footer><button class="btn btn-secondary" (click)="confirm.close()">Back</button>
+                      <button class="btn btn-primary" (click)="confirm.close(); change(true)">Confirm publish</button>
+                    </footer>
+                  </dialog>
+                } @else {
+                  <header><h2>Published bonuses</h2><small>Version {{(menu.revision || 0)+1}}</small></header>
+                  <ng-container *ngTemplateOutlet="choices; context:{items:menu.choices,match:f}"/>
+                  @if (!f.reason) {
+                    <p>You can change these choices until the first bonus is saved or predictions close.</p>
+                    <footer><button class="btn btn-primary" [disabled]="busy" (click)="change()">
+                      <i class="fas fa-rotate" aria-hidden="true"></i> Regenerate
+                    </button></footer>
+                  }
+                }
+              }
+              @if(f.reason) {
+                <p class="locked">{{f.reason === 'Pick saved' ? 'A player has saved a bonus. Everyone keeps these choices.' :
+                  f.reason === 'Pending' ? 'Awaiting the first bonus menu.' : 'Predictions are closed for this fixture.'}}</p>
+              }
+            </div>
+          </article>
+        </div>
+      }
+    </div>
+  }
+</section>
+<ng-template #choices let-items="items" let-match="match">
+  @for (choice of items; track choice.points) {
+    <div class="pick"><b [attr.data-bonus-tier]="choice.points">+{{choice.points}}</b>{{label(choice,match)}}</div>
+  }
+</ng-template>

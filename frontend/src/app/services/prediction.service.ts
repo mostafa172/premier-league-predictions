@@ -1,3 +1,4 @@
+import type { PredictionRequest } from '../models/prediction.model';
 import { StandingsResponse } from '../models/standings.model';
 /* filepath: frontend/src/app/services/prediction.service.ts */
 import { Injectable } from '@angular/core';
@@ -25,37 +26,35 @@ export class PredictionService {
     });
   }
 
-  // Create single prediction with double support
-  createPrediction(prediction: {fixtureId: number, homeScore: number, awayScore: number, isDouble?: boolean}): Observable<any> {
-    const payload = { 
-      fixtureId: prediction.fixtureId, 
-      homeScore: prediction.homeScore, 
-      awayScore: prediction.awayScore,
-      isDouble: Boolean(prediction.isDouble) // Ensure it's a boolean
-    };
-    
-    console.log('Creating prediction with payload:', payload);
-    
+  profile() {
+    return this.http.get<{data: import('../components/profile/stats').Profile}>(this.API_URL + '/predictions/profile',
+      { headers: this.getHeaders() });
+  }
+
+  getSpecials() {
+    return this.http.get<any>(this.API_URL + '/predictions/specials', { headers: this.getHeaders() });
+  }
+
+  saveWeek(gameweek: number, changes: unknown[]) {
+    return this.http.put<any>(this.API_URL + '/predictions/specials/' + gameweek,
+      { changes }, { headers: this.getHeaders() });
+  }
+
+  createPrediction(prediction: PredictionRequest): Observable<any> {
     return this.http.post<any>(
       `${this.API_URL}/predictions`,
-      payload,
+      prediction,
       { headers: this.getHeaders() }
     );
   }
 
-  // Update prediction with double support
-  updatePrediction(predictionId: number, homeScore: number, awayScore: number, isDouble: boolean = false): Observable<any> {
-    const payload = { 
-      homeScore, 
-      awayScore, 
-      isDouble: Boolean(isDouble) // Ensure it's a boolean
-    };
-    
-    console.log('Updating prediction with payload:', payload);
-    
+  updatePrediction(
+    predictionId: number, homeScore: number, awayScore: number, isDouble: boolean,
+    bonus: Pick<PredictionRequest, 'bonusPick' | 'bonusPublishedAt'> = {}
+  ): Observable<any> {
     return this.http.put<any>(
       `${this.API_URL}/predictions/${predictionId}`,
-      payload,
+      { homeScore, awayScore, isDouble, ...bonus },
       { headers: this.getHeaders() }
     );
   }

@@ -1,3 +1,4 @@
+@let budget = bonusBudget;
 <div class="match-page" [class.score-keypad]="keypadOpen" [style.--keypad-top.px]="keypadTop">
   <header class="pitch">
     <div class="pitch-line">
@@ -6,36 +7,87 @@
           <option *ngFor="let gw of gameweeks" [ngValue]="gw">Gameweek {{ gw }}</option>
         </select>
       </h1>
-      <button class="btn" [attr.aria-expanded]="showRules" aria-controls="rules" (click)="toggleRules()">
-        <i class="fas" [class.fa-book-open]="!showRules" [class.fa-times]="showRules" aria-hidden="true"></i>
-        {{ showRules ? 'Close' : 'Rules' }}
+      <button *ngIf="gameweek >= 19" type="button" class="btn specials"
+        [disabled]="loading || saving || !!targeting || !!loadError" (click)="bag.open()">
+        <i class="fas fa-bolt" aria-hidden="true"></i> Specials
       </button>
     </div>
     <div *ngIf="fixtures.length" class="pitch-line pitch-sub">
       <strong class="week-points">{{ getGameweekTotalPoints() }} pts</strong>
       <span *ngIf="countdown">Next kickoff in {{ countdown }}</span>
     </div>
+    @if (gameweek >= 19 && fixtures.length && !progress?.settled) {
+      <div class="pitch-line pitch-sub">
+        <span aria-live="polite" [class.last-pick]="budget.used === 9">
+          @if (budget.used === 9) { <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> }
+          {{ 10 - budget.used }} of 10 bonus picks left
+        </span>
+        @if (predictions.length) {
+          <button type="button" class="share-picks" (click)="sharePicks.emit(gameweek)">
+            <i class="fas fa-share-nodes" aria-hidden="true"></i> Share picks
+          </button>
+        }
+      </div>
+    }
+    @if (awards.length) {
+      <div class="weekly-trophies">
+        <strong><i class="fas fa-trophy" aria-hidden="true"></i>
+          {{ gameweek < 19 ? 'Historical trophies · 0 pts' : 'Includes ' + trophyPoints + ' trophy pts' }}
+        </strong>
+        <div class="trophy-list">
+          @for (award of awards; track award.trophy) {
+            <span>{{ trophyNames[award.trophy] }} @if (award.points) { <b>+{{ award.points }}</b> }</span>
+          }
+        </div>
+      </div>
+    }
+    @if (gameweek >= 19 && progress; as stats) {
+      @if (!stats.settled) {
+        <details class="weekly-trophies">
+          <summary>Trophy progress</summary>
+          <ul>
+            <li>Sharpshooter <span>{{ stats.exactScores }}/4 exact scores</span></li>
+            <li>Oracle <span>{{ stats.correctOutcomes }}/8 outcomes</span></li>
+            <li>Perfect Ten <span>{{ stats.correctOutcomes }}/10 outcomes</span></li>
+            <li>Bonus Expert <span>{{ stats.bonusHits }}/7 hits · {{ stats.baseBonusPoints }}/9 base pts</span></li>
+          </ul>
+          <small>Trophies count when the gameweek settles.</small>
+        </details>
+      }
+      @if (stats.bonusPending) {
+        <div class="pitch-sub">Bonus Expert pending until the halftime score is confirmed.</div>
+      }
+    }
   </header>
-  <section id="rules" class="rules card" [hidden]="!showRules">
-    <h2>How you score</h2>
-    <p>Points add up. An exact 2–1 win earns 7 points. An exact draw earns 8.</p>
-    <div class="pitch-line"><span>Correct winner</span><b>+1 pt</b></div>
-    <div class="pitch-line"><span>Correct draw</span><b>+2 pts</b></div>
-    <div class="pitch-line"><span>Same goal difference</span><b>+2 pts</b></div>
-    <div class="pitch-line"><span>Exact score</span><b>+4 pts</b></div>
-    <div class="pitch-line"><strong><i class="fas fa-bolt"></i> Double pick</strong><b>2×</b></div>
-    <small>Double one match per gameweek. You can move the bonus until your chosen match kicks off.</small>
-  </section>
-
+  <app-special-inventory #bag [gameweek]="gameweek" [entries]="entries" [active]="active"
+    [doubleLocked]="doubleLocked" [dirty]="allocationDirty" (activate)="activate($event)" (remove)="removeSpecial()" />
+  @let entry = active;
+  @if (targeting) {
+    <div class="special-notice" [ngClass]="targeting">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="info[targeting].icon"/></svg>
+      <span role="status">{{ names[targeting] }} · {{ boostTarget ? 'Choose a bonus below' : targeting === 'twin_double' ? (twinDraft.length ? 'Choose another match' : 'Choose two matches') : 'Choose a match' }}</span>
+      <button type="button" (click)="cancelTarget()">Cancel</button>
+    </div>
+  } @else if (entry) {
+    <button class="special-notice" type="button" [ngClass]="entry.special" (click)="bag.open()" [disabled]="saving">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="info[entry.special].icon"/></svg>
+      <span>{{ names[entry.special] }} · {{ heldTwin ? 'Move your deferred 2× before the last kickoff' : allocationDirty ? 'Unsaved' : 'Selected' }}</span>
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
+    </button>
+  }
   <div *ngIf="loadError" role="alert" class="alert alert-danger">{{ loadError }}</div>
   <p *ngIf="loading" role="status">Loading predictions…</p>
   <p *ngIf="!loading && !loadError && !fixtures.length">No fixtures for Gameweek {{ gameweek }}.</p>
-  <form *ngIf="!loading && fixtures.length" autocomplete="off" [formGroup]="predictionsForm" (ngSubmit)="saveAllPredictions()">
-    <p *ngIf="doubleLocked" class="lock-note" role="status"><i class="fas fa-lock" aria-hidden="true"></i> Your 2× pick is locked for this gameweek.</p>
+  <form *ngIf="!loading && fixtures.length" autocomplete="off" [formGroup]="predictionsForm"
+    (focusin)="beginScoreEdit($event.target)" (pointerdown)="pendingScore = null"
+    (keydown.backspace)="replaceScore($event)" (beforeinput)="replaceScore($event)" (input)="pendingScore = null" (ngSubmit)="saveAllPredictions()">
+    <p *ngIf="doubleLocked && !multiplierActive" class="lock-note" role="status"><i class="fas fa-lock" aria-hidden="true"></i> Your 2× pick is locked for this gameweek.</p>
     <div formArrayName="predictions">
       <ng-container *ngFor="let fixture of fixtures; index as i; trackBy: trackByFixtureId">
         <h2 *ngIf="startsDay(i)">{{ fixture.matchDate | date:'EEEE, d MMMM' }}</h2>
-        <fieldset class="match" [formGroupName]="i" [disabled]="saving"
+        @let row = predictionsArray.at(i).value;
+        <fieldset #card class="match" [ngClass]="row.special || targeting || ''"
+          [class.allocated]="!!row.special" [class.special-twin]="row.special === 'twin_double' || twinDraft.includes(i)" [formGroupName]="i" [disabled]="saving"
           [attr.aria-label]="fixture.homeTeam?.name + ' vs ' + fixture.awayTeam?.name"
           [class.is-double]="predictionsArray.at(i).value.isDouble"
           [class.edited]="!isFixtureDisabled(fixture) && hasPredictionChanged(i)">
@@ -48,18 +100,19 @@
             </div>
             <ng-container *ngIf="!isFixtureDisabled(fixture); else locked">
               <ng-container *ngTemplateOutlet="h2hDots; context: { fixture: fixture }"></ng-container>
-              <label class="double" *ngIf="!doubleLocked" title="Double points for one match per gameweek">
+              <span class="multiplier" *ngIf="(multiplierActive || targeting) && row.isDouble">{{ row.special === 'triple' ? '3×' : '2×' }}</span>
+              <label class="double" *ngIf="!doubleLocked && !multiplierActive && !targeting" title="Double points for one match per gameweek">
                 <input type="checkbox" formControlName="isDouble" (change)="onDoubleChange(i)"
                   [attr.aria-label]="'Double points for ' + fixture.homeTeam?.name + ' vs ' + fixture.awayTeam?.name" />
                 <span class="multiplier">
-                  <i class="fas fa-bolt" aria-hidden="true"></i> 2×
+                  <i class="fas fa-bolt" aria-hidden="true"></i> {{ row.special === "triple" ? "3×" : "2×" }}
                 </span>
               </label>
             </ng-container>
             <ng-template #locked>
-              <span>{{ fixture.status === 'finished' ? 'Full time' : fixture.status === 'live' ? 'Live' : 'Locked' }}</span>
+              <span>{{ fixture.bonusDeferred ? 'Deferred' : fixture.status === 'finished' ? 'Full time' : fixture.status === 'live' ? 'Live' : 'Locked' }}</span>
               <span class="multiplier" *ngIf="isDoubleLockedIn(fixture)">
-                <i class="fas fa-bolt" aria-hidden="true"></i> 2×
+                <i class="fas fa-bolt" aria-hidden="true"></i> {{ row.special === "triple" ? "3×" : "2×" }}
               </span>
             </ng-template>
           </div>
@@ -89,12 +142,38 @@
             <div class="feedback" *ngIf="failedFixtures.has(fixture.id) && hasPredictionChanged(i)">Save failed. Try again.</div>
             <div class="hint" *ngIf="hasPredictionChanged(i) && (predictionsArray.at(i).value.homeScore == null || predictionsArray.at(i).value.awayScore == null)">Enter both scores to save.</div>
           </ng-template>
+          @if (row.special && row.special !== 'bonus_boost') {
+            <div class="special-ribbon">{{ specialLabel(row.special) }}{{ fixture.bonusDeferred ? ' · Awaiting replacement' : '' }}</div>
+          }
+          @if (row.special === 'second_chance') {
+            <div class="special-alt matchup">
+              <strong>Backup</strong>
+              <input type="number" inputmode="numeric" min="0" max="20" aria-label="Backup home goals" formControlName="backupHome" [readonly]="isFixtureDisabled(fixture)" />
+              <span>–</span>
+              <input type="number" inputmode="numeric" min="0" max="20" aria-label="Backup away goals" formControlName="backupAway" [readonly]="isFixtureDisabled(fixture)" />
+            </div>
+            <div class="hint" *ngIf="backupMissing(i)">Enter a different backup score to save.</div>
+          }
+          @if (targeting && !boostTarget && !isFixtureDisabled(fixture)) {
+            <button type="button" class="special-aim" [ngClass]="targeting" (click)="selectTarget(i, card)">
+              {{ twinDraft.includes(i) ? 'First 2× selected · Undo' : 'Use ' + names[targeting] + ' here' }}
+            </button>
+          }
+          <app-bonus-pick [boost]="boostFor(i)" [targeting]="!!boostTarget && !isFixtureDisabled(fixture)"
+            [secondPick]="row.secondBonusPick" [used]="budget.used" [slots]="budget.slots" *ngIf="gameweek >= 19 && fixture.bonusMenu && !fixture.bonusDeferred"
+            [fixture]="fixture" [locked]="isFixtureDisabled(fixture)"
+            [pick]="predictionsArray.at(i).value.bonusPick"
+            [homeScore]="predictionsArray.at(i).value.homeScore"
+            [awayScore]="predictionsArray.at(i).value.awayScore"
+            [bonusPoints]="predictionsArray.at(i).value.bonusPoints"
+            (pickChange)="applyBonuses(i, card, $event)">
+          </app-bonus-pick>
         </fieldset>
       </ng-container>
     </div>
-    <div class="save-bar" *ngIf="changeCount || saving" [style.--keypad-inset.px]="keypadInset">
-      <button type="submit" class="btn btn-primary" [disabled]="saving">
-        {{ saving ? 'Saving…' : 'Save ' + changeCount + (changeCount === 1 ? ' change' : ' changes') }}
+    <div class="save-bar" *ngIf="!targeting && (changeCount || saving || incompleteAllocation)" [style.--keypad-inset.px]="keypadInset">
+      <button type="submit" class="btn btn-primary" [disabled]="saving || incompleteAllocation">
+        {{ saving ? 'Saving…' : incompleteAllocation ? 'Complete scores to save' : 'Save ' + changeCount + (changeCount === 1 ? ' change' : ' changes') }}
       </button>
     </div>
   </form>

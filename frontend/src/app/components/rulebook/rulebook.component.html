@@ -1,0 +1,152 @@
+<dialog #dialog aria-labelledby="guide-title" [class.closing]="closing"
+  (cancel)="$event.preventDefault(); dismiss()" (click)="$event.target === dialog ? dismiss() : null">
+  <header>
+    <div class="row">
+      <button class="close-btn" type="button" aria-label="Close rules" (click)="dismiss()">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+      <h2 id="guide-title" #title tabindex="-1" autofocus>{{ calculator ? 'Points calculator' : 'Rules' }}</h2>
+      <button type="button" class="icon" (click)="themeChange.emit()"
+        [attr.aria-label]="darkMode ? 'Switch to light mode' : 'Switch to dark mode'">
+        @if (darkMode) {
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="5" fill="currentColor"/>
+            <path d="M12 1.5V4 M12 20v2.5 M1.5 12H4 M20 12h2.5 M4.6 4.6l1.8 1.8 M17.6 17.6l1.8 1.8 M4.6 19.4l1.8-1.8 M17.6 6.4l1.8-1.8"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        } @else { <i class="fas fa-moon" aria-hidden="true"></i> }
+      </button>
+      @if (calculator) {
+        <button type="button" class="back" (click)="back()">← Rules</button>
+      }
+    </div>
+    <div class="row">
+      <span>{{ classic ? 'Classic · GW1–18' : 'New rules · GW19–38' }}</span>
+      <button type="button" class="switch" (click)="switchRules()">{{ classic ? 'View new' : 'View classic' }}</button>
+    </div>
+    @if (!calculator) {
+      <div class="topics" role="group" aria-label="Rules topics">
+        @for (item of topics; track item) {
+          @if (!classic || $index < 2) {
+            <button type="button" [attr.aria-pressed]="item === topic" (click)="select(item)">{{ item }}</button>
+          }
+        }
+      </div>
+    }
+  </header>
+  @if (calculator) {
+    <app-points-calculator [gameweek]="gameweek" [preset]="preset" [example]="example" />
+  } @else {
+    <section #guide [attr.aria-label]="topic" tabindex="0">
+      @switch (topic) {
+        @case ('Start') {
+          @if (!classic) {
+            <button type="button" class="replay" (click)="dismiss(true)">
+              <i class="fas fa-rotate-left" aria-hidden="true"></i> Replay the GW19 tour
+            </button>
+          }
+          <article class="hero">
+            <small>How to play</small>
+            <h3>Pick the full-time score</h3>
+            <p>Enter both teams’ goals and save before kickoff. Each match locks separately.</p>
+          </article>
+          <ol>
+            <li>
+              <h4>Predict each result</h4>
+              <p>{{ classic ? 'An exact draw earns 8 points. An exact win earns 7.' : 'Earn up to 7 match points, including credit for each team’s goals.' }}</p>
+            </li>
+            @if (!classic) {
+              <li><h4>Add an optional bonus</h4><p>Pick up to two per match and ten per gameweek. A miss costs nothing.</p></li>
+            }
+            <li>
+              <h4>Choose your 2×</h4>
+              <p>Double one match score each gameweek. {{ classic ? 'Move it before kickoff.' : 'Bonuses stay separate.' }}</p>
+            </li>
+            @if (classic) {
+              <li><h4>Save changes</h4><p>You can edit any unlocked prediction before kickoff.</p></li>
+            } @else {
+              <li><h4>Use a special</h4><p>Play up to one per gameweek. Each is available once from GW19 through GW38.</p></li>
+            }
+          </ol>
+        }
+        @case ('Scoring') {
+          <article>
+            <h3>Match points</h3>
+            <p>Each correct part adds points.</p>
+            <dl>
+              <dt>Correct winner</dt><dd>+1</dd>
+              <dt>Correct draw</dt><dd>{{ classic ? '+2' : '+1' }}</dd>
+              <dt>Correct goal difference</dt><dd>+2</dd>
+              @if (!classic) { <dt>Each team’s goals</dt><dd>+1 each</dd> }
+              <dt>Exact score</dt><dd>{{ classic ? '+4' : '+2' }}</dd>
+              <dt>Maximum before 2×</dt><dd>{{ classic ? '7 win · 8 draw' : '7 pts' }}</dd>
+            </dl>
+          </article>
+          <article>
+            <h4>Draws have zero goal difference</h4>
+            <p>Pick 1–1 and finish 2–2. You earn {{ classic ? '2 + 2 = 4' : '1 + 2 = 3' }} points. An exact 1–1 earns {{ classic ? 8 : 7 }}.</p>
+            <p>For a win, the winning side must match too. A 2–1 pick earns the goal difference points for 3–2 but misses them for 1–2.</p>
+          </article>
+          <article>
+            <h3>Weekly trophies</h3>
+            @if (classic) {
+              <p>GW1–18 trophies record your achievements and earn zero points. Classic scores stay unchanged.</p>
+            } @else {
+              <p>Earn each trophy once when the gameweek settles. All four together earn 12 points. Perfect Ten also earns Oracle.</p>
+            }
+            <ul>
+              <li>Sharpshooter · 4 exact scores @if (!classic) { <b>+3</b> }</li>
+              <li>Oracle · 8 correct outcomes @if (!classic) { <b>+2</b> }</li>
+              <li>Perfect Ten · 10 correct outcomes @if (!classic) { <b>+5</b> }</li>
+              @if (!classic) {
+                <li>Bonus Expert · 7 bonus hits and 9 base bonus points before Boost <b>+2</b></li>
+              }
+            </ul>
+            <p>Reach at least these targets in one gameweek, however many matches it has. An outcome means a win, draw or loss. Each match counts once, even with a multiplier.</p>
+            @if (!classic) {
+              <p>With Second Chance, only the scoring prediction counts. Each correct bonus pick counts separately for Bonus Expert.</p>
+            }
+          </article>
+        }
+        @case ('Bonuses') {
+          <article>
+            <h3>Ten optional picks per gameweek</h3>
+            <p>Everyone sees the same three choices. Choose up to two per match, confirm, then save your changes. At ten, replace an unlocked pick to make room. Postponed and cancelled matches return their slots. Your pick can disagree with your scoreline.</p>
+            <h4>Example choices</h4>
+            <dl>
+              <dt>Team A scores 2+ goals</dt><dd>+1</dd>
+              <dt>Team A keeps a clean sheet</dt><dd>+2</dd>
+              <dt>5+ total goals</dt><dd>+3</dd>
+            </dl>
+            <p>At 3–0 the first two are correct. Each correct pick scores independently. A miss earns zero. The 2× and 3× apply only to match points.</p>
+          </article>
+          <article>
+            <h4>Specials for bonuses</h4>
+            <p>Bonus Boost doubles both successful rewards on one match. A +2 and +3 together earn 10. Your regular 2× can share this match.</p>
+          </article>
+        }
+        @case ('Specials') {
+          <p>Play one special per gameweek. Use each once in GW19–38. Choose one fixture, or two for Twin Double.</p>
+          <p>Triple upgrades your 2× and Twin Double extends it. The other four can share your 2× match.</p>
+          <p>Postponed or cancelled matches return your special. For Twin Double, you can move the remaining pick if the other has locked.</p>
+          @for (item of specials; track item.id) {
+            <details [class]="item.id">
+              <summary>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon"/></svg>
+                {{ item.name }}
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+              </summary>
+              <p>{{ item.description }}</p>
+              <button type="button" class="primary" (click)="showCalculator(item.id)">Try in calculator</button>
+            </details>
+          }
+        }
+      }
+    </section>
+    <footer>
+      <button type="button" class="primary" (click)="showCalculator()">
+        Calculate points <i class="fas fa-chevron-right" aria-hidden="true"></i>
+      </button>
+    </footer>
+  }
+</dialog>

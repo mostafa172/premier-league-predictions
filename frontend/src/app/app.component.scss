@@ -88,6 +88,7 @@
 }
 
 .install-help,
+.rulebook-toggle,
 .theme-toggle {
   display: grid;
   place-items: center;
@@ -129,6 +130,12 @@
   }
 }
 .account-sheet {
+  height:calc(100dvh - var(--safe-top) - 12px);
+  max-height:100dvh;
+  overscroll-behavior:contain;
+  &:not(:has(app-profile)), &:has(.profile-loading) {
+    .btn { visibility: hidden; }
+  }
   margin: auto auto 0;
   width: 100%;
   max-width: 36rem;
@@ -138,12 +145,13 @@
   color: var(--text-primary);
   padding: 0;
   &::backdrop { background: rgb(0 0 0 / 55%); }
-  > div { padding: 1rem 1.25rem calc(1.25rem + var(--safe-bottom)); }
+  > div { padding: 0 1rem calc(1.25rem + var(--safe-bottom)); }
   strong { overflow-wrap: anywhere; }
   .btn { width: 100%; margin-top: 1rem; }
 }
 
 .account {
+  color:inherit; border:0; text-align:left;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -178,7 +186,6 @@
   white-space: nowrap;
 }
 
-.login-link,
 .icon-btn.logout {
   min-width: var(--touch-target);
   min-height: var(--touch-target);
@@ -194,18 +201,6 @@
     transform var(--duration-fast) var(--ease-out);
 }
 
-.login-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding-inline: var(--space-4);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.login-link:hover,
-.login-link.active,
 .icon-btn.logout:hover {
   color: var(--primary-color);
   background: var(--accent-muted);
@@ -309,12 +304,20 @@
   overflow: visible;
 }
 
-@media (min-width: 64rem) {
+// Keep all five admin destinations visible, including on touch laptops.
+@media (min-width: 42.01rem) {
+  .bar-tabs:has(a[href="/admin"]) {
+    gap: .25rem;
+    a { padding-inline: .65rem; }
+  }
+}
+
+@media (min-width: 77rem) {
   .navbar__inner {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--space-8);
+    gap: var(--space-4);
   }
 
   .topbar {
@@ -340,6 +343,8 @@
   .nav-user {
     grid-column: 3;
   }
+
+  .username { max-width: 6rem; }
 }
 
 @media (max-width: 42rem) {
@@ -347,7 +352,6 @@
   .nav-brand { gap: .5rem; }
   .nav-user { gap: 0; }
   .topbar { gap: .25rem; }
-  .login-link { padding-inline: .5rem; }
   // Keep both bars in the layout so scrolling can't expose rows beneath the tabs.
   .app-container:has(.bar-tabs) {
     height: 100dvh;
@@ -357,6 +361,13 @@
       min-height: 0;
       overflow-y: auto;
       overscroll-behavior-y: contain;
+      background:radial-gradient(ellipse 100% 10rem at right top,var(--pitch-highlight),transparent 85%) local;
+      mask-image: linear-gradient(to bottom, transparent, black var(--edge-fade, 0px));
+      &:not(:has(.save-bar, .score-keypad)) {
+        padding-bottom: 1.375rem;
+        mask-image: linear-gradient(to bottom, transparent, black var(--edge-fade, 0px),
+          black calc(100% - 1.75rem), transparent);
+      }
       &:has(.modal-overlay, dialog[open]) { overflow: hidden; }
     }
   }
@@ -367,7 +378,7 @@
     .topbar {
       flex: none;
       padding: calc(var(--space-3) + var(--safe-top)) 1.125rem var(--space-2);
-      background: radial-gradient(ellipse 100% 10rem at right bottom, var(--pitch-highlight), transparent 85%), var(--background);
+      background: radial-gradient(ellipse 100% 10rem at right bottom, color-mix(in srgb, var(--pitch-highlight) var(--pitch-intensity, 100%), transparent), transparent 85%), var(--background);
     }
 
     .brand-kicker, .account, .logout { display: none; }
@@ -407,9 +418,11 @@
   }
 
   .nav-scroll {
-    padding-top: 1.375rem;
+    position: relative;
+    z-index: 1;
     overflow: visible;
   }
+  .app-container:has(.save-bar, .score-keypad) .nav-scroll { padding-top: 1.375rem; }
 
   .bar-tabs {
     display: grid;
@@ -478,3 +491,47 @@
     white-space: nowrap;
   }
 }
+
+// Leave the controls at the trailing edge even without the installation shortcut.
+@media (max-width: 23rem) {
+  .navbar:has(.profile-menu):has(.install-help) {
+    .nav-brand { gap: .25rem; }
+    .brand-mark { width: 1.65rem; height: 1.65rem; }
+    .brand-name { white-space: normal; line-height: 1.08; }
+  }
+}
+
+.account-sheet:has(app-profile.inner) .btn { display:none; }
+
+.app-container:has(app-auth) {
+  background-image: radial-gradient(ellipse min(46rem, 95vw) 24rem at 25% 43%, var(--pitch-highlight), transparent);
+  @media (max-width: 52rem) {
+    background-image: radial-gradient(ellipse 29rem 18rem at 85% calc(8rem + var(--safe-top)), var(--pitch-highlight), transparent);
+  }
+}
+
+.navbar:not(:has(.bar-tabs)) {
+  position: relative;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+  box-shadow: none;
+  .brand-kicker { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .account-sheet[open] {
+    animation: profile-in 310ms cubic-bezier(.2,.8,.2,1);
+    &::backdrop { animation: profile-shade 230ms ease-out; }
+    &.leaving {
+      pointer-events: none;
+      animation: profile-out 210ms ease-in forwards;
+      &::backdrop { animation: profile-shade 210ms ease-in reverse forwards; }
+    }
+  }
+}
+
+@keyframes profile-in { from { transform: translateY(100%); } }
+@keyframes profile-out { to { transform: translateY(100%); } }
+@keyframes profile-shade { from { opacity: 0; } to { opacity: 1; } }

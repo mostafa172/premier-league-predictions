@@ -1,0 +1,13 @@
+.triple { --tone: #c7a6ff; }
+.twin_double { --tone: #86cbff; }
+.sniper { --tone: #ff94ac; }
+.precision { --tone: #65e4f7; }
+.second_chance { --tone: #aba7ff; }
+.bonus_boost { --tone: var(--warning-color); }
+:host-context([data-theme="light"]) {
+  .triple { --tone: #7145c1; }
+  .twin_double { --tone: #1464a1; }
+  .sniper { --tone: #ad2945; }
+  .precision { --tone: #007786; }
+  .second_chance { --tone: #514bce; }
+}

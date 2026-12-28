@@ -22,6 +22,7 @@
       <button type="submit" class="btn btn-primary" [disabled]="busy">Search</button>
     </div>
   </form>
+  <p *ngIf="error" role="alert">{{ error }}</p>
   <p>Newest first · Local time · Browser events are self-reported</p>
   <details *ngFor="let row of rows">
     <summary>
@@ -33,12 +34,11 @@
       <i aria-hidden="true" class="fas fa-chevron-down"></i>
     </summary>
     <div class="context">
-      <span *ngFor="let field of row.details | keyvalue">{{ field.key }} <strong>{{ field.value }}</strong></span>
+      <span *ngFor="let field of row.details | keyvalue">{{ field.key }} <strong>{{ detail(row, field.value) }}</strong></span>
       <code>Request ID {{ row.requestId }}</code>
       <button class="btn btn-secondary" [disabled]="busy" (click)="trace(row.requestId)">Show related events</button>
     </div>
   </details>
-  <p *ngIf="error" role="alert">{{ error }}</p>
   <p *ngIf="busy" role="status">Loading events…</p>
   <p *ngIf="!busy && !error && !rows.length">No events match these filters.</p>
   <button *ngIf="next" class="btn btn-secondary more" [disabled]="busy" (click)="load(true)">Load older events</button>

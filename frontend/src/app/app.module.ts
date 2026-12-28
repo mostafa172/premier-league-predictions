@@ -1,3 +1,8 @@
+import { ProfileComponent } from './components/profile/profile.component';
+import { RulebookComponent } from "./components/rulebook/rulebook.component";
+import { Gw19WelcomeComponent } from "./components/gw19-welcome/gw19-welcome.component";
+import { SpecialInventoryComponent } from "./components/special-inventory/special-inventory.component";
+import { BonusPickComponent } from './components/bonus-pick/bonus-pick.component';
 /* filepath: frontend/src/app/app.module.ts */
 import { ErrorMonitor } from "./services/error-monitor.service";
 import { ErrorHandler, NgModule } from "@angular/core";
@@ -45,8 +50,9 @@ import { AuthInterceptor } from "./interceptors/auth.interceptor";
     LeaguesComponent,
     LeagueDetailComponent,
   ],
-  imports: [
-    InstallGuideComponent,
+  imports: [ProfileComponent,
+    SpecialInventoryComponent, BonusPickComponent,
+    InstallGuideComponent, RulebookComponent, Gw19WelcomeComponent,
     BrowserModule,
     BrowserAnimationsModule,
     HttpClientModule,

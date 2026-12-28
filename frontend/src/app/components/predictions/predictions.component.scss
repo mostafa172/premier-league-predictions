@@ -1,3 +1,5 @@
+@use "../special-tones";
+
 .metadata, .kickoff { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; }
 h2 {
   font-size: 0.8125rem;
@@ -37,7 +39,7 @@ h2 {
 }
 
 .draft {
-  color: var(--warning-color);
+  color: var(--info-color);
   i { font-size: 0.625rem; }
 }
 
@@ -130,7 +132,7 @@ h2 {
 }
 
 .edited {
-  .matchup input { border-color: var(--warning-color); }
+  .matchup input { border-color: var(--info-color); }
 }
 
 .club {
@@ -254,9 +256,60 @@ h2 {
   background:var(--warning-muted); border:1px solid var(--warning-color); border-radius:var(--radius-md);
   color:var(--warning-color); font-size:.875rem; font-weight:700;
 }
-.rules { margin-block:1rem; padding:1.1rem; font-size:.875rem; }
-.rules h2 { font-size:1.1rem; color:var(--text-primary); margin:0; }
-.rules p { color:var(--text-secondary); line-height:1.5; }
-.rules div { padding:.65rem 0; border-top:1px solid var(--border-color); }
-.rules b { color:var(--primary-color); }
-.rules small { display:block; line-height:1.5; font-size:.85rem; color:var(--warning-color); }
+
+
+.special-notice, .special-aim, .special-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  font-size: .85rem;
+  font-weight: 750;
+  color: var(--tone);
+  margin-top: .8rem;
+}
+.special-notice, .special-aim {
+  border-radius: .85rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent);
+  background: color-mix(in srgb, var(--tone) 9%, var(--card-background));
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  cursor: pointer;
+}
+.special-notice {
+  margin-bottom: 1rem;
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  text-align: left;
+  span { flex: 1; }
+  button { background: transparent; color: var(--text-primary); border: none; font-weight: 700; min-height: 40px; }
+}
+div.special-notice { position: sticky; top: 0; z-index: 4; cursor: default; }
+.match.allocated, .match.special-twin {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 1px var(--tone), 0 3px 16px color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.match.triple .multiplier { background: var(--tone); color: var(--card-background); }
+.special-alt {
+  margin-top: .6rem;
+  font-size: .85rem;
+  strong { white-space: nowrap; }
+}
+.weekly-trophies {
+  margin-top: .5rem;
+  border-top: 1px solid var(--border-color);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  > strong { display: block; padding-block: .65rem .25rem; }
+  i { color: var(--warning-color); margin-right: .25rem; }
+  .trophy-list { display: flex; flex-wrap: wrap; gap: .25rem .875rem; }
+  b { color: var(--primary-color); }
+  summary { cursor: pointer; line-height: var(--touch-target); font-weight: 700; }
+  ul { padding: 0; margin: 0 0 .5rem; }
+  li { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .375rem; }
+  li span { text-align: right; }
+  small, li span, .trophy-list { color: var(--text-secondary); }
+}
+
+.last-pick { color:var(--warning-color); font-weight:700; }
+.share-picks { color:var(--primary-color); background:transparent; border:0; font:inherit; font-weight:700; min-height:44px; padding:0 .25rem; }

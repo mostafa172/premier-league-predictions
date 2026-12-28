@@ -2,7 +2,7 @@
   <section class="modal-content" (click)="$event.stopPropagation()">
     <div class="modal-header">
       <h2 id="picks-title">{{ comparing ? 'Player comparison' : selectedUser?.username + '’s predictions' }}</h2>
-      <button class="btn btn-secondary" (click)="closeModal()" aria-label="Close predictions"><i class="fas fa-times"></i></button>
+      <button class="close-btn" (click)="closeModal()" aria-label="Close predictions"><i class="fas fa-times" aria-hidden="true"></i></button>
     </div>
     <div class="modal-body">
       <div class="pitch-line">
@@ -25,9 +25,17 @@
         }
         @if (comparing) {
           <div class="totals">
-            <div><span>You</span><strong>{{ data.viewerPoints }} pts</strong></div>
-            <div><span>{{ selectedUser?.username }}</span><strong>{{ data.totalPoints }} pts</strong></div>
+            <div>
+              <span>You</span><strong>{{ data.viewerPoints }} pts</strong>
+              <ng-container *ngTemplateOutlet="trophies; context: { $implicit: data.viewerAwards }"></ng-container>
+            </div>
+            <div>
+              <span>{{ selectedUser?.username }}</span><strong>{{ data.totalPoints }} pts</strong>
+              <ng-container *ngTemplateOutlet="trophies; context: { $implicit: data.awards }"></ng-container>
+            </div>
           </div>
+        } @else {
+          <ng-container *ngTemplateOutlet="trophies; context: { $implicit: data.awards }"></ng-container>
         }
         @for (fixture of data.fixtures; track fixture.id) {
           <article class="match-slip card" [class.double]="!comparing && revealed(fixture) && rivalPick(fixture.id)?.isDouble">
@@ -42,9 +50,9 @@
             </div>
             <div [class.pair]="comparing">
               @if (comparing) {
-                <ng-container *ngTemplateOutlet="score; context: { pick: myPick(fixture.id), label: 'You', finished: fixture.status === 'finished' }"></ng-container>
+                <ng-container *ngTemplateOutlet="score; context: { pick: myPick(fixture.id), label: 'You', fixture: fixture }"></ng-container>
               }
-              <ng-container *ngTemplateOutlet="score; context: { pick: rivalPick(fixture.id), label: comparing ? selectedUser?.username : 'Prediction', hidden: !revealed(fixture), finished: fixture.status === 'finished' }"></ng-container>
+              <ng-container *ngTemplateOutlet="score; context: { pick: rivalPick(fixture.id), label: comparing ? selectedUser?.username : 'Prediction', hidden: !revealed(fixture), fixture: fixture }"></ng-container>
             </div>
           </article>
         }
@@ -52,16 +60,46 @@
     </div>
   </section>
 </div>
-<ng-template #score let-pick="pick" let-label="label" let-hidden="hidden" let-finished="finished">
+<ng-template #trophies let-awards>
+  @if (awards?.length) {
+    <div class="trophies">
+      <b>{{ selectedGameweek < 19 ? 'Historical trophies · 0 pts' : 'Included trophies' }}</b>
+      @for (award of awards; track award.trophy) {
+        <span>{{ trophyLabel(award.trophy) }} @if (award.points) { +{{ award.points }} }</span>
+      }
+    </div>
+  }
+</ng-template>
+<ng-template #score let-pick="pick" let-label="label" let-hidden="hidden" let-fixture="fixture">
+  @let finished = fixture.status === 'finished';
   <div class="pick match-meta">
     <span>{{ label }}</span>
     @if (hidden) {
       <span><i class="fas fa-lock" aria-hidden="true"></i> Hidden until kickoff</span>
     } @else if (pick) {
       <strong>{{ pick.predictedHomeScore }} – {{ pick.predictedAwayScore }}
-        <span class="bonus" *ngIf="pick.isDouble"><i class="fas fa-bolt" aria-hidden="true"></i> 2×</span>
+        <span class="bonus" *ngIf="pick.isDouble"><i class="fas fa-bolt" aria-hidden="true"></i> {{ selectedGameweek >= 19 && pick.special === 'triple' ? '3×' : '2×' }}</span>
       </strong>
       <b *ngIf="finished">{{ pick.points }} pts</b>
+      @if (selectedGameweek >= 19 && (pick.special || pick.bonusPick)) {
+        <div class="pick-details">
+          @if (pick.special) {
+            <b>{{ specialLabel(pick.special) }}</b>
+            @if (pick.special === 'second_chance') {
+              <span>Backup {{ pick.backupHome }} – {{ pick.backupAway }}</span>
+            }
+          }
+          @if (pick.bonusPick) {
+            <span>Bonus pick{{ pick.secondBonusPick ? 's' : '' }} +{{ pick.bonusPick }}@if (pick.secondBonusPick) { and +{{ pick.secondBonusPick }}}</span>
+            @if (finished) {
+              <span>{{ pick.points - (pick.bonusPoints ?? 0) }} match + {{ pick.bonusPoints ?? 0 }} bonus</span>
+              @if (awaitingHalftime(fixture, pick.bonusPick, pick.secondBonusPick)) {
+                <span>Halftime score pending</span>
+              }
+            }
+          }
+        </div>
+      }
     } @else {
       <span>No pick</span>
     }

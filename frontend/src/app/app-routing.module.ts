@@ -45,6 +45,11 @@ const routes: Routes = [
     loadComponent: () => import("./components/admin/admin.component").then(m => m.AdminComponent),
   },
   {
+    path: "admin/bonus-menus",
+    canActivate: [AuthGuard, adminOnly],
+    loadComponent: () => import("./components/admin/bonus-menus.component").then(m => m.BonusMenusComponent),
+  },
+  {
     path: "admin/errors",
     canActivate: [AuthGuard, adminOnly],
     loadComponent: () => import("./components/monitor/monitor.component").then(m => m.MonitorComponent),

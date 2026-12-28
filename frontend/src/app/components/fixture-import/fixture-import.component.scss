@@ -63,3 +63,6 @@ img { object-fit: contain; }
   .toolbar { gap: .5rem; }
   .actions { padding: .65rem; }
 }
+
+select { height:var(--touch-target); }
+[role="region"] { scroll-margin-top: 6rem; }

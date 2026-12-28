@@ -53,3 +53,5 @@ code { overflow-wrap: anywhere; }
   .controls { grid-column: auto; }
   .controls button { flex: 1; }
 }
+
+select { height:var(--touch-target); }

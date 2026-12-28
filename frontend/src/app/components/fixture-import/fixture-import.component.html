@@ -31,6 +31,7 @@
       <button class="btn btn-primary" type="submit">{{ busy ? 'Searching…' : 'Search fixtures' }}</button>
     </fieldset>
   </form>
+  <div #results tabindex="-1" role="region" aria-label="Search results">
   <p *ngIf="competition !== 'PL' && target">Gameweek {{ target }} shares the same leaderboard and one 2× pick across competitions. New clubs will be added on import.</p>
   <p *ngIf="error" role="alert">{{ error }}</p>
   <p *ngIf="searched && !visible.length" role="status">No matches found. Try different dates or teams.</p>
@@ -67,4 +68,5 @@
       </button>
     </div>
   </ng-container>
+  </div>
 </section>

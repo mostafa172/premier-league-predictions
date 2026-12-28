@@ -1,0 +1,157 @@
+:host { --tone: var(--primary-color); display: block; }
+button:where(:not(.close-btn)) {
+  min-height: var(--touch-target);
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+}
+.pick, header, .option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: 750;
+}
+.pick {
+  width: 100%;
+  padding-top: .65rem;
+  margin-top: .75rem;
+  border-top: 1px solid var(--border-color);
+}
+button.pick { margin-bottom: -.4rem; padding-bottom: .35rem; }
+span { overflow-wrap: anywhere; }
+strong { white-space: nowrap; }
+strong.last-pick {
+  color: var(--warning-color);
+  white-space: normal;
+  i { margin-right: .25rem; }
+}
+button strong, .won strong { color: var(--primary-color); }
+div.pick:not(.won) strong, p, small { color: var(--text-secondary); }
+
+dialog {
+  margin: auto auto 0;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  width: min(100%, 30rem);
+  max-width: 100%;
+  max-height: calc(95dvh - var(--safe-top));
+  overscroll-behavior: contain;
+  background: var(--card-background);
+  color: var(--text-primary);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+dialog::backdrop { background: rgb(4 15 22 / 65%); }
+section {
+  padding: .65rem max(1rem, var(--safe-right)) calc(1.25rem + var(--safe-bottom)) max(1rem, var(--safe-left));
+  touch-action: pan-y pinch-zoom;
+}
+section::before {
+  content: '';
+  display: block;
+  margin: 0 auto;
+  width: 2.5rem;
+  height: .25rem;
+  background: var(--border-color);
+  border-radius: 1rem;
+}
+h3 { outline: none; box-shadow: none; margin: 0; font-size: var(--text-xl); }
+.teams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem;
+  background: var(--background);
+  border-radius: var(--radius-md);
+  text-align: center;
+  font-size: .8rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+img { display: block; object-fit: contain; margin: 0 auto .25rem; }
+.score { font-size: var(--text-lg); }
+small { display: block; font-weight: 500; font-size: var(--text-xs); }
+p { margin: .85rem 0; }
+.option {
+  width: 100%;
+  min-height: 3.4rem;
+  padding: .75rem;
+  margin-top: .5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+.option span { flex: 1; }
+.option strong { color: var(--tone); }
+.option::before {
+  content: '';
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid var(--border-color-strong);
+  border-radius: 50%;
+}
+.option[aria-pressed=true] {
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  border-color: var(--tone);
+  &::before { border: .35rem solid var(--tone); }
+}
+button:disabled { opacity: .55; }
+.pick:has(.special-ticket) { flex-wrap: wrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: enter 220ms var(--ease-out); }
+  dialog[open]::backdrop { animation: fade-in 220ms ease; }
+  dialog[open].closing { animation: leave 220ms ease-in forwards; }
+  dialog[open].closing::backdrop { animation: fade-out 220ms ease-in forwards; }
+}
+@keyframes enter { from { transform: translateY(100%); } }
+@keyframes leave { to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+.boost {
+  --tone: var(--warning-color);
+  h3, .boost-title, .boost-title strong, .option strong, .special-reward { color: var(--tone); }
+  h3 { flex: 1; }
+  .option[aria-pressed=true] {
+    border-color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 10%, transparent);
+    &::before { border-color: var(--tone); }
+  }
+  s { color: var(--text-secondary); font-weight: 500; }
+  button:disabled { opacity: .5; cursor: default; }
+}
+.pick.boost {
+  flex-wrap: wrap;
+  border-top-color: var(--tone);
+  gap: .4rem;
+}
+.boost-title, .special-ticket {
+  width: 100%;
+  display: flex;
+  gap: .55rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.special-ticket {
+  padding: .5rem;
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+  border-radius: var(--radius-md);
+  span { flex: 1; }
+}
+.confirm {
+  width: 100%;
+  margin-top: .8rem;
+  font-weight: 750;
+  background: var(--tone);
+  color: var(--card-background);
+  border-radius: var(--radius-md);
+}
+
+.pick strong[data-bonus-tier], .pick .special-ticket strong { color: var(--tone); }

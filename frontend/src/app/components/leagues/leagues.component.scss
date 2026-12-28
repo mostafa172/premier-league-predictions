@@ -15,6 +15,7 @@
 }
 
 .league-header {
+  flex-wrap: wrap;
   align-items: flex-start;
   margin-bottom:.6rem;
 
@@ -84,8 +85,7 @@
   font-weight: 800;
 }
 
-.copy-btn,
-.close-btn {
+.copy-btn {
   color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;

@@ -1,0 +1,187 @@
+<header>
+  @if(page!=='My profile'){<button aria-label="Back" (click)="back()"><i class="fas fa-arrow-left"></i></button>}
+  <h2 tabindex="-1">{{ page }}</h2>
+  @if(data && page!=='Share cards'){<button aria-label="Share cards" (click)="go('Share cards')"><i class="fas fa-share-nodes"></i></button>}
+  @if(page==='Share cards'){
+    <button type="button" aria-label="Share" [disabled]="preparing || !preview" (click)="share()">
+      <i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>
+    </button>
+  }
+  <ng-content/>
+</header>
+@if(error){
+  <p role="alert">Couldn’t load your profile.</p><button class="action" (click)="load()">Try again</button>
+} @else if(!data){<p class="profile-loading" role="status">Loading profile…</p>}
+@else {
+  @switch(page){
+    @case ('My profile'){
+      <section class="player">
+        <svg viewBox="0 0 240 165" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="1" y="1" width="238" height="163" rx="4"/><path d="M120 1V164M239 39H204V126H239M1 39H36V126H1M1 61H14V104H1M239 61H226V104H239"/><circle cx="120" cy="82" r="26"/>
+        </svg>
+        <div class="identity"><b>{{name.slice(0,2).toUpperCase()}}</b><div><h3>{{name}}</h3>{{season.rounds}} {{season.rounds === 1 ? 'gameweek' : 'gameweeks'}} played</div></div>
+        <div class="metrics">
+          <div><b>{{season.points}}</b>Points</div>
+          <div>
+            <b>{{data.rank ? '#'+data.rank : '—'}}
+              @if (data.movement; as change) {
+                <small [class.down]="change < 0">{{change > 0 ? '↑ ' + change : '↓ ' + (-change)}}</small>
+              }
+            </b>
+            Global rank
+          </div>
+          <div><b>{{season.exact}}</b>Exact scores</div>
+        </div>
+      </section>
+      <section>
+        <div class="row"><h3>Personal bests</h3><button (click)="filter(0);go('Statistics')">All stats ›</button></div>
+        <ng-container *ngTemplateOutlet="records;context:{$implicit:season}"/>
+      </section>
+      <section>
+        <div class="row"><h3>Trophy cabinet</h3><button (click)="go('Trophy cabinet')">View all ›</button></div>
+        <ng-container *ngTemplateOutlet="crests"/>
+      </section>
+      <button class="link" (click)="filter(0);go('Statistics')">Form and rank history <i class="fas fa-chevron-right"></i></button>
+      <button class="link" (click)="filter(0);go('Team insights')">Team insights <i class="fas fa-chevron-right"></i></button>
+      <button class="action" (click)="go('Share cards')">Share my player card</button>
+    }
+    @case ('Statistics'){
+      <ng-container *ngTemplateOutlet="filters"/>
+      <p>{{report.rounds}} {{report.rounds === 1 ? 'gameweek' : 'gameweeks'}} played · {{report.weeks.length}} settled in history</p>
+      <div class="metrics">
+        <div><b>{{report.points}}</b>Points</div><div><b>{{report.average}}</b>Per week</div><div><b>{{report.count}}</b>Picks</div>
+      </div>
+      @if(report.weeks[weekIndex]; as w){
+        <section>
+          <h3>Gameweek history</h3>
+          <div class="tabs">@for(t of charts;track t){<button [attr.aria-pressed]="chart===t" (click)="chart=t">{{t}}</button>}</div>
+          <div class="bars">
+            @for(b of bars;track b.week){
+              <button [attr.aria-label]="'GW'+b.week+' '+chart+' '+(b.value??'unranked')" [attr.aria-pressed]="$index===weekIndex" (click)="weekIndex=$index"><span [style.height.%]="b.height"></span>{{b.week}}</button>
+            }
+          </div>
+          <label>Gameweek <select [value]="w.gameweek" (change)="weekIndex=$any($event.target).selectedIndex;revealBar()">
+            @for(round of report.weeks;track round.gameweek){<option [selected]="round.gameweek===w.gameweek">{{round.gameweek}}</option>}
+          </select></label>
+          <div class="row">Weekly <strong>{{w.weeklyPoints}} pts · {{w.weeklyRank?'#'+w.weeklyRank:'Unranked'}}</strong></div>
+          <div class="row">Overall <strong>{{w.overallPoints}} pts · {{w.overallRank?'#'+w.overallRank:'Unranked'}}</strong></div>
+          <div class="row">Exact scores<strong>{{w.exact}} / {{w.picks.length}}</strong></div>
+          @if(w.capturedAt){
+            <small>Recorded {{w.capturedAt | date:'mediumDate'}}</small>
+            @if(w.originalOverallPoints!==w.overallPoints || w.originalWeeklyPoints!==w.weeklyPoints || w.originalOverallRank!==w.overallRank || w.originalWeeklyRank!==w.weeklyRank){
+              <p>Original week {{w.originalWeeklyPoints}} pts ({{w.originalWeeklyRank?'#'+w.originalWeeklyRank:'unranked'}}) · Overall {{w.originalOverallPoints}} pts ({{w.originalOverallRank?'#'+w.originalOverallRank:'unranked'}}). Revised totals above.</p>
+            }
+          } @else {<small>Reconstructed from results</small>}
+        </section>
+      } @else {<p>Rank history appears after a gameweek settles.</p>}
+      <section><h3>Prediction accuracy</h3>
+        @for(item of [{title:'Outcomes',n:report.outcome},{title:'Goal difference',n:report.margin},{title:'Exact scores',n:report.exact}];track item.title){
+          <div class="row">{{item.title}}<strong>{{item.n}} / {{report.count}} @if(report.count){ · {{item.n/report.count|percent}} }</strong></div>
+        }
+        <small>Exact scores count in all three. Second Chance counts the better pick once.</small>
+      </section>
+      <section><h3>Records</h3><ng-container *ngTemplateOutlet="records;context:{$implicit:report}"/>
+        <div class="row">Lowest week<strong>{{report.worst}}</strong></div>
+      </section>
+      @if(period!==1){
+        <section><h3>GW19 onwards</h3>
+          <div class="row">Bonus hits<strong>{{report.hits}} / {{report.bonuses}}</strong></div>
+          @if(report.pending){<small>{{report.pending}} awaiting halftime data</small>}
+          <div class="row">Base bonuses<strong>{{report.base}} pts</strong></div>
+          <div class="row">Trophy points<strong>+{{report.prizes}}</strong></div>
+          <div class="row">Specials played<strong>{{report.specials.length}} / 6</strong></div>
+          @for(s of report.specials;track s.name){<div class="row">{{s.name}} · GW{{s.week}}<strong>+{{s.gain}} pts</strong></div>}
+        </section>
+      }
+      <button class="link" (click)="go('Team insights')">Team insights ›</button>
+    }
+    @case ('Team insights'){
+      <ng-container *ngTemplateOutlet="filters"/>
+      <div class="tabs">@for(key of sorts;track key){<button [attr.aria-pressed]="sort===key" (click)="sort=key">{{['Outcomes','Exact','Points'][$index]}}</button>}</div>
+      @if(teams[0]; as top){
+        <section><small>Most {{sort==='outcome'?'correct outcomes':sort==='exact'?'exact scores':'points'}}</small>
+          <h3>{{top.name}}</h3>
+          <p>{{top.outcome}} correct {{top.outcome === 1 ? 'outcome' : 'outcomes'}} in {{top.count}} {{top.count === 1 ? 'match' : 'matches'}} · {{top.exact}} exact</p>
+        </section>
+      }
+      @for(team of teams;track team.id){
+        <div class="row">{{team.name}}<strong>{{team[sort]}}{{sort==='points'?' pts':' / '+team.count}}</strong></div>
+      } @empty {<p>No scored predictions in this period yet.</p>}
+      <small>Each match appears under both clubs. Points include match bonuses and exclude weekly trophies.</small>
+    }
+    @case ('Trophy cabinet'){
+      <div class="metrics">
+        <div><b>{{season.unlocked}} / 4</b>Unlocked</div><div><b>{{season.earned}}</b>Awards</div><div><b>+{{season.prizes}}</b>Points</div>
+      </div>
+      <ng-container *ngTemplateOutlet="crests"/>
+      <section><h3>History</h3>
+        @for(w of season.awards;track w.gameweek){
+          <div class="row"><div>GW{{w.gameweek}}<small>@for(a of w.awards;track a.trophy){ {{names[a.trophy]}}{{$last?'':' · '}} }</small></div>
+          <strong>{{w.gameweek<19?'History only':'+'+w.achievementPoints+' pts'}}</strong></div>
+        } @empty {<p>Tap a crest to see how to earn it.</p>}
+      </section>
+    }
+    @case ('Trophy details'){
+      @let t=season.cabinet[selected];
+      <section class="detail"><img [src]="icons[selected]" alt="" width="112"><h3>{{t.name}} · +{{t.points}} pts</h3>
+        <p>{{t.rule}} in one gameweek. Trophy points start in GW19.</p>
+      </section>
+      @let latest=season.latestStats;
+      @if(latest.week && (latest.week>=19 || selected!==3)){
+        <section>
+          <h3>Gameweek {{latest.week}}</h3>
+          @if(selected===0){<div class="row">Exact scores<strong>{{latest.exact}} / 4</strong></div>}
+          @else if(selected===3){
+            <div class="row">Bonus hits<strong>{{latest.hits}} / 7</strong></div>
+            <div class="row">Base points<strong>{{latest.base}} / 9</strong></div>
+          } @else {<div class="row">Correct outcomes<strong>{{latest.outcome}} / {{selected===1?8:10}}</strong></div>}
+        </section>
+      }
+      <h3>Earned weeks</h3>
+      @for(w of t.wins;track w.gameweek){<div class="row">GW{{w.gameweek}}<strong>{{w.gameweek<19?'History only':'+'+t.points+' pts'}}</strong></div>}
+      @empty {<p>Locked · No qualifying gameweek yet.</p>}
+    }
+    @case ('Share cards'){
+      <div class="tabs">@for(type of cards;track type){<button [attr.aria-pressed]="card===type" (click)="choose(type)">{{type}}</button>}</div>
+      @if(card!=='Player' && week){
+        <label>Gameweek <select (change)="week=+$any($event.target).value;render()">
+          @for(w of options;track w){<option [selected]="week===w">{{w}}</option>}
+        </select></label>
+      }
+      @if(card==='Predictions'){<p>Saved picks only. @if(upcoming){<b>Sharing reveals your predictions before kickoff.</b>}</p>}
+      @if(message){<p role="alert">{{message}}</p>}
+      @if(preview){
+        @if(showShareHelp){
+          <p class="share-help" role="status">
+            <span>Press and hold the image below. Choose Share, Copy or Save Image from your browser’s menu.</span>
+            <span>Right-click the image below to copy or save it, then paste it into your chat.</span>
+          </p>
+        }
+        <img class="preview" [class.pending]="preparing" [src]="preview" [alt]="card+' card preview'">
+      } @else if(!week && card!=='Player'){<p>{{card==='Results'?'Results cards appear after a played gameweek settles.':'Save a prediction to create your first card.'}}</p>}
+      @else if(!message){<p role="status">Preparing preview…</p>}
+    }
+  }
+}
+<ng-template #filters>
+  <div class="tabs">@for(p of periods;track p){<button [attr.aria-pressed]="period===$index" (click)="filter($index)">{{p}}</button>}</div>
+</ng-template>
+<ng-template #records let-s>
+  <div class="row">Best gameweek<strong>{{s.best}}</strong></div>
+  <div class="row">Most exact scores<strong>{{s.most}}</strong></div>
+  <div class="best-match">
+    <div class="row">Best match<strong>{{s.match ? s.match.points+' pts · GW'+s.match.gameweek : '—'}}</strong></div>
+    @if(s.match){
+      <small>{{s.match.homeTeam.name}} <b>{{s.match.finalHome}}–{{s.match.finalAway}}</b> {{s.match.awayTeam.name}}</small>
+    }
+  </div>
+</ng-template>
+<ng-template #crests>
+  <div class="crests" [class.large]="page==='Trophy cabinet'">
+    @for(t of season.cabinet;track t.id){
+      <button (click)="selected=$index;go('Trophy details')"><img [class.locked]="!t.wins.length" [src]="icons[$index]" alt="">
+        <b>{{t.name}}</b><span>{{t.wins.length?'×'+t.wins.length:'Locked'}}</span>
+      </button>
+    }
+  </div>
+</ng-template>

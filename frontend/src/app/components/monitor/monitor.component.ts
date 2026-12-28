@@ -24,7 +24,7 @@ interface Incident {
         <p role="status" *ngIf="!busy && !error">API and database reachable at {{ checked | date:'HH:mm:ss' }} · Server uptime {{ uptime }}</p>
       </header>
       <div class="pitch-line">
-        <strong>{{ total }} {{ total === 1 ? 'error' : 'errors' }}</strong>
+        <strong *ngIf="!busy && !error">{{ total }} {{ total === 1 ? 'error' : 'errors' }}</strong>
         <select class="form-control" aria-label="Time range" [disabled]="busy" (change)="period = $any($event.target).value; load()">
           <option value="1">Last hour</option><option value="24" selected>Last 24 hours</option><option value="168">Last 7 days</option>
         </select>
@@ -41,7 +41,7 @@ interface Incident {
       <p>Open a group to see its latest request. Includes server errors, failed syncs and signed-in browser reports. Check hosting logs for outages.</p>
     </section>`,
   styles: [`
-    select { width:auto; }
+    select { width:auto; height:var(--touch-target); margin-left:auto; }
     p,span { font-size:var(--text-sm); color:var(--text-secondary); }
     .incident { display:grid; grid-template-columns:1fr auto; gap:.5rem; padding:1rem; margin:.75rem 0; color:inherit; text-decoration:none; overflow-wrap:anywhere; }
     .incident:hover {border-color:var(--primary-color)}

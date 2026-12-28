@@ -94,7 +94,12 @@ h2 {
   background: var(--primary-color);
 }
 
-:focus-visible {
+// Programmatic focus announces the new panel without framing its title.
+:where(dialog, [tabindex="-1"]:is(h1,h2,h3,section)):focus {
+  outline: none;
+}
+
+:focus-visible:not(:where(dialog, [tabindex="-1"]:is(h1,h2,h3,section))) {
   outline: 2px solid var(--primary-color);
   outline-offset: 3px;
   box-shadow: var(--focus-ring);

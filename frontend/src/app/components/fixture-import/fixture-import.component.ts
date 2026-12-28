@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -112,6 +112,18 @@ export class FixtureImportComponent implements OnInit {
     this.error = '';
   }
 
+  @ViewChild('results') results?: ElementRef<HTMLElement>;
+
+  private showResults() {
+    requestAnimationFrame(() => {
+      const region = this.results?.nativeElement;
+      if (region && region.getBoundingClientRect().top > window.innerHeight - 200) {
+        region.focus({preventScroll:true});
+        region.scrollIntoView({block:'start'});
+      }
+    });
+  }
+
   search() {
     if (this.busy) return;
     this.clearDatesResult();
@@ -131,8 +143,8 @@ export class FixtureImportComponent implements OnInit {
     this.busy = true;
     this.http.get<{ data: Match[] }>(this.url, { params: this.range })
       .pipe(finalize(() => this.busy = false)).subscribe({
-        next: result => { this.rows = result.data; this.searched = true; },
-        error: err => this.error = err.error?.message || 'Search failed. Please try again.'
+        next: result => { this.rows = result.data; this.searched = true; this.showResults(); },
+        error: err => { this.error = err.error?.message || 'Search failed. Please try again.'; this.showResults(); }
       });
   }
 

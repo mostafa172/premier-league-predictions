@@ -1,22 +1,17 @@
 <div class="auth-container">
   <section class="auth-intro" aria-labelledby="auth-title">
-    <span class="eyebrow">Premier League predictions</span>
-    <h1 id="auth-title">Own every matchday.</h1>
-    <p>Call the scores, climb the table and compete with your league.</p>
-    <div class="feature-list" aria-label="Platform highlights">
-      <span><i class="fas fa-bolt" aria-hidden="true"></i> Live gameweek scoring</span>
-      <span><i class="fas fa-users" aria-hidden="true"></i> Private leagues</span>
-      <span><i class="fas fa-trophy" aria-hidden="true"></i> Global rankings</span>
-    </div>
+    <svg viewBox="0 0 240 165" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+      <rect x="1" y="1" width="238" height="163" rx="4"/>
+      <path d="M120 1V164M239 39H204V126H239M1 39H36V126H1M1 61H14V104H1M239 61H226V104H239"/>
+      <circle cx="120" cy="82" r="26"/>
+      <circle cx="120" cy="82" r="2" fill="currentColor"/>
+    </svg>
+    <h1 id="auth-title">Pick the score.<br><span>Beat your friends.</span></h1>
+    <p>Predict Premier League results and climb your league table every gameweek.</p>
   </section>
 
   <div class="auth-card">
-    <div class="card-heading">
-      <span class="eyebrow">{{ isLoginMode ? "Welcome back" : "Join the competition" }}</span>
-      <h2>{{ isLoginMode ? "Sign in" : "Create account" }}</h2>
-      <p>{{ isLoginMode ? "Continue your run up the table." : "Start making your matchday calls." }}</p>
-    </div>
-
+    <h2>{{ isLoginMode ? "Sign in" : "Create account" }}</h2>
     <form
       [formGroup]="isLoginMode ? loginForm : registerForm"
       (ngSubmit)="onSubmit()"
@@ -25,7 +20,7 @@
         <label for="username">Username</label>
         <input
           type="text"
-          id="username"
+          id="username" autocomplete="username"
           formControlName="username"
           class="form-control"
           [class.is-invalid]="
@@ -48,7 +43,7 @@
         <label for="email">Email</label>
         <input
           type="email"
-          id="email"
+          id="email" autocomplete="email"
           formControlName="email"
           class="form-control"
           [class.is-invalid]="
@@ -71,7 +66,7 @@
         <label for="password">Password</label>
         <input
           type="password"
-          id="password"
+          id="password" [attr.autocomplete]="isLoginMode ? 'current-password' : 'new-password'"
           formControlName="password"
           class="form-control"
           [class.is-invalid]="
@@ -94,7 +89,7 @@
         <label for="confirmPassword">Confirm Password</label>
         <input
           type="password"
-          id="confirmPassword"
+          id="confirmPassword" autocomplete="new-password"
           formControlName="confirmPassword"
           class="form-control"
           [class.is-invalid]="confirmTouchedAndInvalid"
@@ -129,7 +124,7 @@
     <p class="toggle-mode">
       {{ isLoginMode ? "Don't have an account?" : "Already have an account?" }}
       <a href="#" (click)="toggleMode(); $event.preventDefault()">
-        {{ isLoginMode ? "Register" : "Login" }}
+        {{ isLoginMode ? "Register" : "Sign in" }}
       </a>
     </p>
   </div>

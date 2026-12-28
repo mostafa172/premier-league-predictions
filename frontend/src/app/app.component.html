@@ -16,6 +16,13 @@
             (click)="install.open()">
             <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
           </button>
+          <button *ngIf="isLoggedIn" type="button" class="rulebook-toggle"
+            aria-label="Rulebook" title="Rulebook" aria-haspopup="dialog" (click)="openRules()">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 6C9 4 5 3.5 2 4.5v14c3-1 7-.5 10 1.5 3-2 7-2.5 10-1.5v-14C19 3.5 15 4 12 6Zm0 0v14"/>
+            </svg>
+          </button>
           <button
             class="theme-toggle"
             type="button"
@@ -33,9 +40,9 @@
               <i class="fa-solid fa-moon" aria-hidden="true"></i>
             }
           </button>
-          <ng-container *ngIf="isLoggedIn; else loggedOut">
+          <ng-container *ngIf="isLoggedIn">
             <button *ngIf="isAdmin" class="profile-menu" type="button" aria-label="Account" (click)="profile.showModal()"><span>{{ initials }}</span></button>
-            <span class="account" *ngIf="currentUser">
+            <button type="button" class="account" *ngIf="currentUser" (click)="profile.showModal()" aria-label="Account">
               <span class="account-icon" aria-hidden="true">
                 <i class="fa-solid fa-user"></i>
               </span>
@@ -43,7 +50,7 @@
                 <span class="account-label">Signed in as</span>
                 <span class="username">{{ currentUser.username }}</span>
               </span>
-            </span>
+            </button>
             <button
               type="button"
               class="icon-btn logout"
@@ -55,9 +62,6 @@
             </button>
           </ng-container>
 
-          <ng-template #loggedOut>
-            <a routerLink="/auth" routerLinkActive="active" class="login-link">Sign in</a>
-          </ng-template>
         </div>
       </div>
 
@@ -97,19 +101,26 @@
     </div>
   </nav>
 
-  <dialog #profile class="account-sheet" aria-label="Account" (click)="profile.close()">
+  <dialog #profile class="account-sheet" aria-label="Account" (cancel)="$event.preventDefault(); closeProfile()" (close)="profile.scrollTop=0; shareWeek=undefined" (click)="closeProfile()">
     <div (click)="$event.stopPropagation()">
-      <div class="pitch-line">
-        <strong>{{ currentUser?.username }}</strong>
-        <button class="icon-btn" aria-label="Close account" (click)="profile.close()"><i class="fas fa-times"></i></button>
-      </div>
+      @if (profile.open && currentUser) {
+        <app-profile [shareWeek]="shareWeek" [name]="currentUser.username">
+          <button class="close-btn" aria-label="Close account" (click)="closeProfile()"><i class="fas fa-times" aria-hidden="true"></i></button>
+        </app-profile>
+      }
+      <button class="btn btn-secondary" type="button" aria-haspopup="dialog" (click)="profile.close(); openRules()">
+        <i class="fas fa-book-open" aria-hidden="true"></i> Rulebook
+      </button>
       <button class="btn btn-danger" (click)="profile.close(); logout()"><i class="fas fa-right-from-bracket"></i> Log out</button>
     </div>
   </dialog>
 
   <main class="main-content" #content>
     <app-install-guide #install [signedIn]="isLoggedIn"></app-install-guide>
-    <router-outlet (activate)="content.scrollTop = 0"></router-outlet>
+    <app-rulebook [darkMode]="darkMode" (themeChange)="toggleTheme()" (replay)="welcome.replay()" />
+    <app-gw19-welcome #welcome [darkMode]="darkMode" (toggleTheme)="toggleTheme()"
+      (rules)="showRules(19)" (calculator)="openCalculator($event)" />
+    <router-outlet (activate)="content.scrollTop = 0; pageChanged($event)" (deactivate)="pageChanged(null)"></router-outlet>
   </main>
 
   <app-loading *ngIf="isLoading"></app-loading>
@@ -130,8 +141,8 @@
       <i class="fa-solid" [class.fa-circle-check]="item.type === 'success'"
         [class.fa-circle-exclamation]="item.type === 'error'" aria-hidden="true"></i>
       <span>{{ item.message }}</span>
-      <button type="button" (click)="toast.dismiss()" aria-label="Dismiss notification">
-        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      <button class="close-btn" type="button" (click)="toast.dismiss()" aria-label="Dismiss notification">
+        <i class="fas fa-times" aria-hidden="true"></i>
       </button>
     </div>
   </ng-template>

@@ -50,7 +50,6 @@
 .button,
 .icon-btn,
 .back-btn,
-.close-btn,
 .copy-btn,
 .rules-toggle {
   min-height: var(--touch-target);
@@ -78,13 +77,27 @@
 
 .icon-btn,
 .back-btn,
-.close-btn,
 .copy-btn {
   display: inline-grid;
   width: var(--touch-target);
   min-width: var(--touch-target);
   padding: 0;
   place-items: center;
+}
+
+.close-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  font-size: 1.25rem;
+  font-weight: 750;
 }
 
 .btn-primary,
@@ -395,15 +408,4 @@ tbody tr:last-child td {
 
   &.toast-error { --toast-accent: var(--error-color); }
   > i { color: var(--toast-accent); font-size: var(--text-lg); }
-
-  button {
-    flex: none;
-    width: var(--touch-target);
-    height: var(--touch-target);
-    background: transparent;
-    color: var(--text-muted);
-    border: 0;
-    border-radius: var(--radius-sm);
-    &:hover { background: var(--surface-muted); color: var(--text-primary); }
-  }
 }

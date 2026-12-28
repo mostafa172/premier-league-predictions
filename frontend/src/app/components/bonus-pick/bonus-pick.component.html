@@ -1,0 +1,122 @@
+@if (fixture.bonusMenu; as menu) {
+  <ng-template #summary>
+    @if (boost) {
+      <span class="boost-title">
+        {{ title }}
+        @if (!locked) {
+          <strong>{{ targeting || !selected ? 'Choose' : 'Edit' }} <i class="fas fa-chevron-right" aria-hidden="true"></i></strong>
+        } @else if (fixture.status !== 'finished') {
+          <i class="fas fa-lock" aria-label="Locked"></i>
+        }
+      </span>
+    }
+    @if (selected && second) {
+      @for (choice of [selected, second]; track choice.points) {
+        <span class="special-ticket" [attr.data-bonus-tier]="choice.points">
+          <b>{{ $index + 1 }}</b>
+          <span>{{ label(choice) }}</span>
+          @if (fixture.status !== 'finished') { <strong>+{{ choice.points * (boost ? 2 : 1) }}</strong> }
+        </span>
+      }
+    } @else if (selected) {
+      @let choice = selected;
+      <span>{{ label(choice) }}</span>
+      @if (fixture.status !== 'finished') {
+        @if (boost === 'bonus_boost') {
+          <strong class="special-reward" [attr.data-bonus-tier]="choice.points"><s>+{{ choice.points }}</s> → +{{ choice.points * 2 }}</strong>
+        } @else {
+          <strong [attr.data-bonus-tier]="choice.points">
+            @if (locked) { <i class="fas fa-lock" aria-hidden="true"></i> }
+            +{{ choice.points }}
+            @if (!locked && !boost) { <i class="fas fa-chevron-right" aria-hidden="true"></i> }
+          </strong>
+        }
+      }
+    } @else if (!boost) {
+      <span>Bonus pick</span>
+      <strong>Choose <i class="fas fa-chevron-right" aria-hidden="true"></i></strong>
+    }
+    @if (fixture.status === 'finished') {
+      @if (awaitingHalftime) {
+        <strong>{{ bonusPoints > 0 ? '+' + bonusPoints + ' so far · ' : '' }}Halftime score pending</strong>
+      } @else {
+        <strong>{{ bonusPoints > 0 ? '+' : '' }}{{ bonusPoints }} bonus {{ bonusPoints === 1 ? 'pt' : 'pts' }}</strong>
+      }
+    }
+  </ng-template>
+  @if (locked) {
+    @if (selected) {
+      <div class="pick" [class.won]="bonusPoints > 0" [class.boost]="boost">
+        <ng-container [ngTemplateOutlet]="summary" />
+      </div>
+    }
+  } @else {
+    <button type="button" class="pick" [class.boost]="boost" aria-haspopup="dialog" (click)="open()">
+      <ng-container [ngTemplateOutlet]="summary" />
+    </button>
+
+    <dialog #drawer [class.boost]="boost" [class.closing]="closing" [attr.aria-label]="title + ' for ' + fixture.homeTeam.name + ' vs ' + fixture.awayTeam.name"
+      (cancel)="$event.preventDefault(); dismiss()" (click)="$event.target === drawer && dismiss()">
+      <section>
+        <header>
+          <h3 tabindex="-1" autofocus>{{ title }}</h3>
+          <strong>{{ draft.length }} / 2</strong>
+          <button class="close-btn" type="button" aria-label="Close bonus pick" (click)="dismiss()">
+            <i class="fas fa-times" aria-hidden="true"></i>
+          </button>
+        </header>
+        <div class="teams">
+          @for (team of [fixture.homeTeam, fixture.awayTeam]; track team.id; let first = $first) {
+            <div>
+              @if (team.logoUrl) { <img [src]="team.logoUrl" width="28" height="28" alt="" /> }
+              {{ team.name }}
+            </div>
+            @if (first) {
+              <div class="score">
+                {{ homeScore ?? '–' }} – {{ awayScore ?? '–' }}
+                <small>Your score</small>
+              </div>
+            }
+          }
+        </div>
+        <p>{{ boost ? 'Pick one or two. Each hit earns double.' : 'Choose up to two. A miss costs nothing.' }}</p>
+        <strong aria-live="polite" [class.last-pick]="remaining === 1">
+          @if (remaining < 0) { Replace {{ -remaining }} to stay within 10 }
+          @else if (!remaining) { All 10 picks used · Replace to add more }
+          @else if (remaining === 1) {
+            <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> 1 pick left this gameweek
+          }
+          @else { {{ remaining }} of 10 picks left }
+        </strong>
+        @for (choice of menu.choices; track choice.points) {
+          <button class="option" type="button" [attr.data-bonus-tier]="choice.points"
+            [attr.aria-pressed]="draft.includes(choice.points)"
+            [disabled]="draft.length === 2 && !draft.includes(choice.points)"
+            (click)="choose(choice.points)">
+            <span>{{ label(choice) }}</span>
+            @if (boost === 'bonus_boost') {
+              <strong><s>+{{ choice.points }}</s> → +{{ choice.points * 2 }}</strong>
+            } @else {
+              <strong>+{{ choice.points }}</strong>
+            }
+          </button>
+        }
+        @if (remaining < 0) {
+          <p aria-live="polite">{{ ready ? 'Remove these picks and keep the choices above?' : 'Select unlocked picks to remove. A boosted match must keep one.' }}</p>
+          @for (slot of alternatives; track slot.fixture.id + '-' + slot.choice.points) {
+            @if (!ready || removing(slot)) {
+              <button type="button" class="option" [attr.aria-pressed]="removing(slot)"
+                [disabled]="unavailable(slot)" (click)="swap(slot)">
+                <span><small>{{ slot.fixture.homeTeam.name }} v {{ slot.fixture.awayTeam.name }}</small>
+                  {{ label(slot.choice, slot.fixture) }}</span><strong>+{{ slot.choice.points }}</strong>
+              </button>
+            }
+          } @empty { <p>No eligible picks to replace. Deselect a pick above to continue.</p> }
+        }
+        <button type="button" class="confirm" [disabled]="!ready" (click)="confirm()">
+          {{ remaining < 0 ? 'Confirm replacement' : boost ? 'Confirm Bonus Boost' : draft.length ? 'Confirm picks' : pick ? 'Remove picks' : 'Skip bonuses' }}
+        </button>
+      </section>
+    </dialog>
+  }
+}

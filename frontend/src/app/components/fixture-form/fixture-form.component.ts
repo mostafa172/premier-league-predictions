@@ -19,6 +19,7 @@ export class FixtureFormComponent implements OnInit {
   loading = false;
   isEdit = false;
   fixtureId?: number;
+  private originalWeek?: number;
 
   constructor(
     private toast: ToastService,
@@ -72,6 +73,7 @@ export class FixtureFormComponent implements OnInit {
       next: (response) => {
         if (response.success) {
           const fixture = response.data;
+          this.originalWeek = fixture.gameweek;
           this.fixtureForm.patchValue({
             homeTeamId: fixture.homeTeamId,
             awayTeamId: fixture.awayTeamId,
@@ -89,8 +91,27 @@ export class FixtureFormComponent implements OnInit {
     });
   }
 
-  private pad(n: number): string {
-    return n.toString().padStart(2, "0");
+  scoreEdited(): void {
+    const {homeScore, awayScore} = this.fixtureForm.value;
+    if (Number.isInteger(homeScore) && Number.isInteger(awayScore)) {
+      this.fixtureForm.patchValue({status: "finished"});
+    }
+  }
+
+  get resultError(): string {
+    if (!this.isEdit) return "";
+    const {homeScore, awayScore, status} = this.fixtureForm.value;
+    const scores = [homeScore, awayScore].filter(value => value != null && value !== "");
+    if (scores.some(value => !Number.isInteger(value) || value < 0 || value > 20)) {
+      return "Use whole numbers from 0 to 20 for both scores.";
+    }
+    if (scores.length === 1 || (status === "finished" && !scores.length)) {
+      return "Enter both scores for a finished match, including zeroes.";
+    }
+    if (scores.length && status !== "finished") {
+      return "Choose Finished or clear both scores to keep this match live or upcoming.";
+    }
+    return "";
   }
 
   getTeamById(id: number): Team | undefined {
@@ -98,6 +119,7 @@ export class FixtureFormComponent implements OnInit {
   }
 
   onSubmit(): void {
+    if (this.loading || this.resultError) return;
     if (this.fixtureForm.valid) {
       const formData = this.fixtureForm.value;
 
@@ -127,7 +149,7 @@ export class FixtureFormComponent implements OnInit {
             return;
           }
           this.toast.success(this.isEdit ? "Fixture updated" : "Fixture created");
-          this.router.navigate(["/fixtures"]);
+          this.router.navigate(["/fixtures"], {queryParams: {gameweek: formData.gameweek}});
         },
         error: (error) => {
           console.error(
@@ -147,7 +169,11 @@ export class FixtureFormComponent implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate([this.isEdit ? "/fixtures" : "/admin"]);
+    if (this.isEdit) {
+      this.router.navigate(["/fixtures"], {queryParams: {gameweek: this.originalWeek}});
+    } else {
+      this.router.navigate(["/admin"]);
+    }
   }
 
   // Validation helper methods
@@ -159,11 +185,15 @@ export class FixtureFormComponent implements OnInit {
   getFieldError(fieldName: string): string {
     const field = this.fixtureForm.get(fieldName);
     if (field?.errors) {
-      if (field.errors["required"]) return `${fieldName} is required`;
+      const labels: Record<string, string> = {
+        homeTeamId: "Home team", awayTeamId: "Away team", gameweek: "Gameweek", matchDate: "Match date and time"
+      };
+      const label = labels[fieldName] ?? fieldName;
+      if (field.errors["required"]) return `${label} is required`;
       if (field.errors["min"])
-        return `${fieldName} must be at least ${field.errors["min"].min}`;
+        return `${label} must be at least ${field.errors["min"].min}`;
       if (field.errors["max"])
-        return `${fieldName} must be at most ${field.errors["max"].max}`;
+        return `${label} must be at most ${field.errors["max"].max}`;
     }
     return "";
   }

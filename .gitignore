@@ -189,3 +189,12 @@ $RECYCLE.BIN/
 .directory
 .Trash-*
 .nfs*
+
+# Keep personal agent installations and downloaded engines local.
+/.agents/skills/*
+!/.agents/skills/impeccable/
+!/.agents/skills/superpowers/
+!/.agents/skills/ui-ux-pro-max/
+/.agents/skills/impeccable/scripts/bin/
+/.agents/skills/**/__pycache__/
+/.agents/skills/**/*.pyc

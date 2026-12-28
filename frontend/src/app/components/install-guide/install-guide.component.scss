@@ -1,5 +1,5 @@
 :host { display: block; }
-aside, header, .tip, .close { display: flex; align-items: center; }
+aside, header, .tip { display: flex; align-items: center; }
 aside {
   max-width: 46rem;
   margin: .5rem auto;
@@ -9,15 +9,14 @@ aside {
   border-radius: var(--radius-lg);
 }
 @media (max-width: 48rem) {
-  aside { margin-inline: .875rem; }
+  aside { margin-inline: .875rem; background: color-mix(in srgb, var(--card-background) 42%, transparent); }
 }
-.tip, .close {
+.tip {
   color: var(--text-secondary);
   background: transparent;
   border: none;
   min-height: 44px;
 }
-.close { width: 44px; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
 .tip { flex: 1; text-align: left; padding: .5rem; gap: .75rem; font-size: .8rem; }
 .tip strong { display: block; color: var(--text-primary); font-size: .92rem; }
 .tip i { color: var(--primary-color); margin-left: auto; }

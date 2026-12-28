@@ -8,6 +8,11 @@ import { RouterLink } from "@angular/router";
     <section class="app-page">
       <h1>Admin</h1>
       <nav aria-label="Admin tools">
+        <a class="card" routerLink="/admin/bonus-menus">
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          <span><strong>Bonus menus</strong>Review and regenerate bonuses before the first pick.</span>
+          <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </a>
         <a class="card" routerLink="/admin/audit-logs">
           <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
           <span><strong>Audit logs</strong>Review user activity, syncs and errors.</span>

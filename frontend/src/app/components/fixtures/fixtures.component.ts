@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit } from "@angular/core";
-import { Router } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { Subscription } from "rxjs";
 import { FixtureService } from "../../services/fixture.service";
 import { AuthService } from "../../services/auth.service";
@@ -23,10 +23,17 @@ export class FixturesComponent implements OnInit, OnDestroy {
     private toast: ToastService,
     private fixtureService: FixtureService,
     private authService: AuthService,
+    private route: ActivatedRoute,
     private router: Router
   ) {}
 
   ngOnInit(): void {
+    const requested = Number(this.route.snapshot.queryParamMap.get("gameweek"));
+    if (this.gameweeks.includes(requested)) {
+      this.gameweek = requested;
+      this.loadFixtures();
+      return;
+    }
     this.initialGameweekSubscription = this.fixtureService
       .getClosestGameweek()
       .subscribe({

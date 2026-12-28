@@ -1,0 +1,89 @@
+<dialog #drawer [class.closing]="closing" [class.list]="!detail" aria-label="Specials"
+  (cancel)="$event.preventDefault(); dismiss()" (click)="$event.target === drawer && dismiss()">
+  <section>
+    <header>
+      <div class="spread">
+        <h2 #title tabindex="-1" autofocus>
+          @if (detail) {
+            <button type="button" class="back" (click)="view(null)"><i class="fas fa-chevron-left" aria-hidden="true"></i> Specials</button>
+          } @else {
+            Specials
+          }
+        </h2>
+        <button class="close-btn" type="button" (click)="dismiss()" aria-label="Close specials"><i class="fas fa-times" aria-hidden="true"></i></button>
+      </div>
+      @if (!detail) {
+        <p>Gameweek {{ gameweek }} · One special per gameweek</p>
+        <div class="tabs">
+          <button type="button" [attr.aria-pressed]="!history" (click)="view(null, false)">Available · {{ available.length }}</button>
+          <button type="button" [attr.aria-pressed]="history" (click)="view(null, true)">Used · {{ entries.length }}</button>
+        </div>
+      }
+    </header>
+    @if (detail; as id) {
+      <article [class]="id">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="info[id].icon"/></svg>
+        <div class="caption">{{ info[id].bonus ? 'Bonus points' : 'Match points' }} · {{ id === 'twin_double' ? 'Two fixtures' : 'One fixture' }}</div>
+        <h3>{{ names[id] }}</h3>
+        <p>{{ info[id].description }}</p>
+      </article>
+      @if (otherWeek(id); as past) {
+        <h3>{{ locked(past) ? 'Used' : 'Reserved' }} in Gameweek {{ past.gameweek }}</h3>
+        @for (target of past.targets; track target.fixtureId) { <p>{{ target.label }}</p> }
+      } @else if (active && active.special === id) {
+        @for (target of active.targets; track target.fixtureId) {
+          <p class="target">{{ target.label }} @if (target.locked) { <small><i class="fas fa-lock" aria-hidden="true"></i> Locked</small> }</p>
+        }
+        @if (canMove(active)) {
+          <button type="button" class="primary" (click)="choose(id)">{{ locked(active) ? 'Move remaining 2×' : 'Move ' + names[id] }}</button>
+        }
+        @if (!locked(active)) {
+          <button type="button" class="remove" (click)="removeActive()">Remove special</button>
+        }
+      } @else if (active && locked(active)) {
+        <p>{{ names[active.special] }} is locked for this gameweek.</p>
+        @if (canMove(active)) {
+          <button type="button" class="primary" (click)="choose(active.special)">Move remaining 2×</button>
+        }
+      } @else if (needsOpenDouble(id)) {
+        <p>Your 2× pick is locked for this gameweek. Save {{ names[id] }} for another gameweek.</p>
+        <button type="button" class="primary" disabled>2× locked</button>
+      } @else if (active) {
+        <p>Switching to {{ names[id] }} will remove {{ names[active.special] }}.
+          @if (active.special === 'second_chance') { Your alternate score will be cleared. }
+          Choose {{ id === 'twin_double' ? 'two fixtures' : 'a fixture' }} next.
+        </p>
+        <button type="button" class="primary" (click)="choose(id)">Switch to {{ names[id] }}</button>
+      } @else {
+        <p>Choose {{ id === 'twin_double' ? 'two fixtures' : 'a fixture' }} next. Save your changes to confirm.</p>
+        <button type="button" class="primary" (click)="choose(id)">Activate {{ names[id] }}</button>
+      }
+    } @else {
+      @for (group of groups; track group.title) {
+        @if (group.ids.length) {
+          <h3 class="caption">{{ group.title }}</h3>
+          <div class="group">
+            @for (id of group.ids; track id) {
+              <button type="button" class="option" [class]="id" (click)="view(id)">
+                <span class="badge"><svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="info[id].icon"/></svg></span>
+                <span>{{ names[id] }}<small>{{ subtitle(id) }}</small></span>
+                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
+        }
+      }
+      @if (history && !entries.length) {
+        <div class="empty">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>
+          <h3>No specials used yet</h3>
+          <p>Your picks from other gameweeks will appear here.</p>
+          <button type="button" class="primary" (click)="view(null, false)">Browse specials</button>
+        </div>
+      }
+      @if (!history && !available.length && !active) {
+        <p class="empty">All six specials are used or reserved.</p>
+      }
+    }
+  </section>
+</dialog>
