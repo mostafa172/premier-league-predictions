@@ -7,6 +7,7 @@ import {
   ValidatorFn,
   AbstractControl,
 } from "@angular/forms";
+import { timeout, TimeoutError } from "rxjs";
 import { Router } from "@angular/router";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
@@ -84,6 +85,7 @@ export class AuthComponent implements OnInit {
   }
 
   switchMode(): void {
+    if (this.loading) return;
     this.isLoginMode = !this.isLoginMode;
     this.error = "";
     // optional: reset the inactive form for clean UX
@@ -99,6 +101,7 @@ export class AuthComponent implements OnInit {
   }
 
   onSubmit(): void {
+    if (this.loading) return;
     const form = this.isLoginMode ? this.loginForm : this.registerForm;
 
     if (form.valid) {
@@ -114,7 +117,7 @@ export class AuthComponent implements OnInit {
             formData.password
           );
 
-      auth$.subscribe({
+      auth$.pipe(timeout(20_000)).subscribe({
         next: (response: any) => {
           this.loading = false;
           if (response.success) {
@@ -137,7 +140,10 @@ export class AuthComponent implements OnInit {
         },
         error: (err: any) => {
           this.loading = false;
-          this.error = err?.error?.message || "An error occurred";
+          this.error =
+            err instanceof TimeoutError || err?.status === 0 || err?.status >= 500
+              ? "We couldn’t reach the server. Please try again in a moment."
+              : err?.error?.message || "Something went wrong. Please try again.";
         },
       });
     } else {

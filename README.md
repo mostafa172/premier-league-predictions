@@ -350,6 +350,13 @@ by itself through the `vercel-build` script: production deploys build the
 points at the staging API. Neither needs a dashboard setting, though a build
 command configured in the Vercel project would override it.
 
+Production browsers use same-origin `/api`. Vercel forwards these requests
+to the production Render service via `frontend/vercel.json`. Check
+[`/api/health`](https://premier-league-predictions-pi.vercel.app/api/health)
+for JSON through Vercel. Preview builds still call staging directly, but
+manually calling the preview's `/api` route reaches production. Keep preview
+proxy checks read-only.
+
 ### Staging
 
 `render.yaml` describes a staging backend only. Production was created through
